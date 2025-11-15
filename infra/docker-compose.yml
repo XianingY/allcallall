@@ -4,9 +4,9 @@ services:
     command: --default-authentication-plugin=mysql_native_password
     environment:
       MYSQL_ROOT_PASSWORD: rootpass
-      MYSQL_DATABASE: allcall
-      MYSQL_USER: allcall
-      MYSQL_PASSWORD: allcallpass
+      MYSQL_DATABASE: allcallall_db
+      MYSQL_USER: allcallall
+      MYSQL_PASSWORD: allcallallpass
     ports:
       - "3306:3306"
     volumes:
@@ -41,7 +41,7 @@ services:
         condition: service_healthy
     environment:
       APP_ENV: docker
-      DB_DSN: allcall:allcallpass@tcp(mysql:3306)/allcall?parseTime=true&charset=utf8mb4&loc=Local
+      DB_DSN: allcallall:allcallallpass@tcp(mysql:3306)/allcallall_db?parseTime=true&charset=utf8mb4&loc=Local
       REDIS_ADDR: redis:6379
       REDIS_DB: "0"
       JWT_SECRET: please_change_me
