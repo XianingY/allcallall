@@ -1,24 +1,23 @@
 FROM node:25-bookworm-slim@sha256:81db02c4b671288a03915da9534dbd54f96d0e7c24d80ccc54f5b36b2e684370 AS build
 
 WORKDIR /src
-COPY package.json package-lock.json ./
+ARG PNPM_VERSION=10.34.9
+RUN npm install -g "pnpm@${PNPM_VERSION}"
+COPY package.json pnpm-workspace.yaml pnpm-lock.yaml ./
 COPY patches ./patches
 COPY web/package.json ./web/package.json
 COPY packages/api-types/package.json ./packages/api-types/package.json
 COPY packages/shared/package.json ./packages/shared/package.json
 ARG NPM_CONFIG_REGISTRY=https://registry.npmjs.org
-RUN --mount=type=cache,target=/root/.npm \
-    npm ci --workspace=web \
-    --no-audit \
-    --no-fund \
-    --fetch-retries=5 \
-    --fetch-retry-maxtimeout=120000
+ENV npm_config_registry=${NPM_CONFIG_REGISTRY}
+RUN --mount=type=cache,target=/root/.local/share/pnpm/store \
+    pnpm install --frozen-lockfile --filter allcallall-web... --ignore-scripts
 COPY web ./web
 COPY packages/api-types ./packages/api-types
 COPY packages/shared ./packages/shared
 ARG VITE_APP_VERSION=production
 ENV VITE_APP_VERSION=${VITE_APP_VERSION}
-RUN npm run build --workspace=web
+RUN pnpm --filter allcallall-web run build
 
 FROM nginx:1.31-alpine@sha256:df221db836e1754089190208cee7eeda94f233197056426eda74a43ab1abeac2
 RUN apk upgrade --no-cache

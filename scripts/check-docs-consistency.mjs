@@ -47,12 +47,7 @@ const COMPATIBILITY_POINTER_MARKERS = [
 const ARCHIVE_STATUS_MARKER =
   "archive status:** historical material; not part of the maintained product documentation";
 
-export const DOCUMENT_MOVES = {
-  "docs/interview/system-design.md": "docs/architecture/system-overview.md",
-  "docs/interview/backend-deep-dive.md": "docs/architecture/backend.md",
-  "docs/interview/ai-agent-design.md": "docs/architecture/agent-platform.md",
-  "docs/interview/worker-runtime.md": "docs/architecture/workers.md",
-};
+export const DOCUMENT_MOVES = {};
 
 const REFERENCE_PATTERNS = [
   {

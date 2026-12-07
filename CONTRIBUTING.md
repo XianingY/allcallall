@@ -19,15 +19,15 @@ Clone over SSH and install JavaScript dependencies from the repository root:
 ```bash
 git clone git@github.com:XianingY/allcallall.git
 cd allcallall
-npm ci
+pnpm install --frozen-lockfile
 cd backend && go mod download
 ```
 
 The Python Agent/RAG runtime is a separate repository. Clone it as the sibling
 directory `../allcallall-agent-runtime` when working on cross-repository flows.
 
-Do not add lockfiles under `web/` or `mobile/`; the root `package-lock.json` is
-the only npm lockfile.
+Do not add lockfiles under `web/`, `mobile/`, or `desktop/`; the root `pnpm-lock.yaml` is
+the only JavaScript lockfile.
 
 ## Making Changes
 
@@ -65,10 +65,10 @@ Important component commands:
 | Area | Commands |
 | --- | --- |
 | Backend | `cd backend && go build ./... && go test ./... && go vet ./...` |
-| Web | `cd web && npm run typecheck && npm run lint && npx vitest run` |
-| Mobile | `cd mobile && npm run typecheck && npm test && npm run lint` |
-| Desktop | `cd desktop && npm run check && npm run build` |
-| Documentation | `npm run test:docs && npm run docs:check` |
+| Web | `cd web && pnpm run typecheck && pnpm run lint && pnpm test` |
+| Mobile | `cd mobile && pnpm run typecheck && pnpm test && pnpm run lint` |
+| Desktop | `cd desktop && pnpm run check && pnpm run build` |
+| Documentation | `pnpm run test:docs && pnpm run docs:check` |
 
 The Web project uses a solution `tsconfig`; use `npm run typecheck`, not a bare
 `tsc --noEmit`. Mobile has separate Node and Jest runners; add each new test to

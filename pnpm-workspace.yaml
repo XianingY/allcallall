@@ -1,0 +1,9 @@
+packages:
+  - "packages/*"
+  - "web"
+  - "mobile"
+  - "desktop"
+
+nodeLinker: hoisted
+autoInstallPeers: true
+strictPeerDependencies: false

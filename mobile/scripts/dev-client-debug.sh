@@ -19,7 +19,7 @@ NC='\033[0m' # No Color
 
 # 检查设备连接
 echo -e "${YELLOW}[1/5] 检查Android设备连接...${NC}"
-ADB_PATH="/Users/byzantium/Library/Android/sdk/platform-tools/adb"
+ADB_PATH="$(command -v adb 2>/dev/null || echo "${ANDROID_HOME:-$HOME/Library/Android/sdk}/platform-tools/adb")"
 DEVICE_ID=$($ADB_PATH devices | grep "device$" | awk '{print $1}' | head -1)
 
 if [ -z "$DEVICE_ID" ]; then

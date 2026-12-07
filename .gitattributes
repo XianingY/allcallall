@@ -1,0 +1,32 @@
+# Enforce consistent LF line endings across macOS, Linux, and Windows.
+* text=auto eol=lf
+
+*.sh text eol=lf
+*.bash text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+# Binary files
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.webp binary
+*.ico binary
+*.mp3 binary
+*.wav binary
+*.ogg binary
+*.pdf binary
+*.woff binary
+*.woff2 binary
+*.ttf binary
+*.otf binary
+*.zip binary
+
+# Generated / vendored files (collapse in GitHub PR diffs & exclude from language stats)
+pnpm-lock.yaml linguist-generated=true
+packages/api-types/schema.d.ts linguist-generated=true
+**/*.pb.go linguist-generated=true
+patches/** linguist-vendored=true

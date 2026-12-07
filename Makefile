@@ -12,7 +12,7 @@ RUNTIME_VENV_PYTHON = $(if $(wildcard $(AGENT_RUNTIME_DIR)/.venv/bin/python),$(A
 AGENT_RUNTIME_PYTHON ?= $(RUNTIME_VENV_PYTHON)
 RAG_RUNTIME_PYTHON ?= $(RUNTIME_VENV_PYTHON)
 
-.PHONY: help setup install-hooks build-android build-android-release build-ios clean clean-android test test-backend run-backend run-api run-agent-runtime run-rag-runtime run-user-service run-agent-worker run-outbox-worker run-data-worker run-search-worker run-cleanup-worker beta-seed dev-android dev-ios fmt lint verify interview-up interview-smoke interview-chaos interview-status interview-down interview-demo interview-demo-live interview-live-suite interview-load-suite interview-bench dashboard-bench interview-microservice-demo agent-runtime-test python-agent-eval python-rag-eval agent-eval rag-eval rerank-eval workflow-eval task-eval agent-demo-report resume-eval ai-portfolio-eval ai-agent-jd-eval mcp-tool-server realtime-replay-bench chat-ws-replay-bench web-contract-check web-performance-check agent-performance-suite helm-check release-check release-stamp
+.PHONY: help setup install-hooks build-android build-android-release build-ios clean clean-android test test-backend run-backend run-api run-agent-runtime run-rag-runtime run-user-service run-agent-worker run-outbox-worker run-data-worker run-search-worker run-cleanup-worker beta-seed dev-android dev-ios fmt lint verify verify-full bench bench-save bench-compare dashboard-bench agent-runtime-test python-agent-eval python-rag-eval agent-eval rag-eval rerank-eval workflow-eval task-eval mcp-tool-server realtime-replay-bench chat-ws-replay-bench web-contract-check web-performance-check agent-performance-suite helm-check release-check release-stamp
 
 # Default target
 help:
@@ -38,30 +38,16 @@ help:
 	@echo "  make run-search-worker - Start standalone Elasticsearch indexing worker"
 	@echo "  make run-cleanup-worker - Start standalone Cleanup worker"
 	@echo "  make beta-seed        - Seed a small-team Beta demo workspace"
-	@echo "  make interview-up     - Start the full local interview stack"
-	@echo "  make interview-smoke  - Verify the running interview stack"
-	@echo "  make interview-chaos  - Restart Agent Runtime and verify recovery"
-	@echo "  make interview-down   - Remove the interview stack and temporary secrets"
-	@echo "  make interview-demo   - Start, verify, and print interview access details"
-	@echo "  make interview-demo-live - Start MySQL/Redis and seed live interview demo data"
-	@echo "  make interview-live-suite - Run MySQL/Redis live interview smoke suite"
-	@echo "  make interview-load-suite - Generate local interview load suite artifacts"
-	@echo "  make interview-microservice-demo - Run API + standalone worker demo"
-	@echo "  make dashboard-bench - Run enterprise dashboard and message-list benchmarks"
+	@echo "  make dashboard-bench  - Run enterprise dashboard and message-list benchmarks"
 	@echo "  make agent-eval       - Run deterministic Agent eval harness"
 	@echo "  make agent-runtime-test - Run Python Agent Runtime tests and checks"
 	@echo "  make python-agent-eval - Run Python LangGraph task eval fixtures"
-	@echo "  make python-rag-eval - Run Python RAG Runtime eval fixtures"
+	@echo "  make python-rag-eval  - Run Python RAG Runtime eval fixtures"
 	@echo "  make rag-eval         - Run deterministic RAG retrieval eval harness"
 	@echo "  make rerank-eval      - Run RAG rerank eval with baseline comparison"
 	@echo "  make workflow-eval    - Run deterministic Workflow multi-agent eval harness"
 	@echo "  make task-eval        - Run deterministic black-box task eval harness"
-	@echo "  make agent-demo-report - Generate combined Agent/RAG/Workflow demo report"
-	@echo "  make resume-eval      - Generate resume-oriented Agent KPI artifacts"
-	@echo "  make ai-portfolio-eval - Generate AI Agent portfolio evidence bundle"
-	@echo "  make ai-agent-jd-eval - Generate Python Agent + RAG JD evidence bundle"
 	@echo "  make mcp-tool-server  - Start MCP-compatible read-only tool server"
-	@echo "  make interview-bench  - Run local Agent/outbox benchmark"
 	@echo "  make realtime-replay-bench - Run local realtime replay benchmark"
 	@echo "  make chat-ws-replay-bench - Run authenticated chat WebSocket replay benchmark"
 	@echo "  make web-contract-check - Verify OpenAPI and generated Web types are synchronized"
@@ -84,15 +70,15 @@ help:
 # ===========================
 
 setup:
-	@echo "Installing mobile dependencies..."
-	cd mobile && npm install
+	@echo "Installing workspace dependencies via pnpm..."
+	pnpm install --frozen-lockfile
+	cd backend && go mod download
 	@echo "Setup complete!"
 
 install-hooks:
-	@echo "Installing git pre-commit secret-scan hook..."
-	@mkdir -p .git/hooks
-	@cp scripts/git-hooks/pre-commit .git/hooks/pre-commit
-	@chmod +x .git/hooks/pre-commit
+	@echo "Configuring git core.hooksPath -> scripts/git-hooks..."
+	git config core.hooksPath scripts/git-hooks
+	chmod +x scripts/git-hooks/pre-commit
 	@echo "Done. Staged changes are now scanned for secrets before each commit."
 	@echo "Install gitleaks (brew install gitleaks) for full rule coverage."
 
@@ -128,11 +114,11 @@ run-api:
 
 run-agent-runtime:
 	@echo "Starting Python LangGraph Agent Runtime (standalone repo)..."
-	cd "$(AGENT_RUNTIME_DIR)/services/agent-runtime" && uvicorn allcallall_agent_runtime.main:app --reload --port $${PY_AGENT_RUNTIME_PORT:-8090}
+	cd "$(AGENT_RUNTIME_DIR)/services/agent-runtime" && $(AGENT_RUNTIME_PYTHON) -m uvicorn allcallall_agent_runtime.main:app --reload --port $${PY_AGENT_RUNTIME_PORT:-8090}
 
 run-rag-runtime:
 	@echo "Starting Python RAG Runtime (standalone repo)..."
-	cd "$(AGENT_RUNTIME_DIR)/services/rag-runtime" && uvicorn allcallall_rag_runtime.main:app --reload --port $${PY_RAG_RUNTIME_PORT:-8091}
+	cd "$(AGENT_RUNTIME_DIR)/services/rag-runtime" && $(RAG_RUNTIME_PYTHON) -m uvicorn allcallall_rag_runtime.main:app --reload --port $${PY_RAG_RUNTIME_PORT:-8091}
 
 run-user-service:
 	@echo "Starting standalone gRPC User Service..."
@@ -167,9 +153,8 @@ beta-seed:
 # ===========================
 
 clean: clean-android
-	@echo "Cleaning all build artifacts..."
-	rm -rf mobile/node_modules
-	rm -rf mobile/.expo
+	@echo "Cleaning build artifacts..."
+	rm -rf web/dist mobile/.expo desktop/dist
 	@echo "Clean complete!"
 
 clean-android:
@@ -186,8 +171,9 @@ clean-android:
 test:
 	@echo "Running tests..."
 	cd backend && go test ./...
-	cd web && npm test
-	cd mobile && npm run test:unit
+	pnpm --filter allcallall-web test
+	pnpm --filter allcallall-mobile test
+	pnpm --filter allcallall-desktop run check
 
 test-backend:
 	@echo "Running backend tests..."
@@ -246,46 +232,6 @@ endif
 		cd backend && go run golang.org/x/perf/cmd/benchstat@latest $(BENCH_DIR)/$(OLD).txt $(BENCH_DIR)/$(NEW).txt; \
 	fi
 
-interview-demo:
-	@echo "Starting and verifying the full interview stack..."
-	bash scripts/interview-stack.sh demo
-
-interview-up:
-	@echo "Starting the full interview stack..."
-	bash scripts/interview-stack.sh up
-
-interview-smoke:
-	@echo "Verifying the interview stack..."
-	bash scripts/interview-stack.sh smoke
-
-interview-chaos:
-	@echo "Restarting Agent Runtime and verifying recovery..."
-	bash scripts/interview-stack.sh chaos
-
-interview-status:
-	@echo "Inspecting the interview stack..."
-	bash scripts/interview-stack.sh status
-
-interview-down:
-	@echo "Stopping the interview stack..."
-	bash scripts/interview-stack.sh down
-
-interview-demo-live:
-	@echo "Running live interview demo seed..."
-	MODE=live bash scripts/interview-demo.sh
-
-interview-live-suite:
-	@echo "Running MySQL/Redis live interview suite..."
-	bash scripts/load/run-interview-live-suite.sh
-
-interview-load-suite:
-	@echo "Running local interview load suite..."
-	bash scripts/load/run-interview-suite.sh
-
-interview-microservice-demo:
-	@echo "Running modular monolith + standalone worker demo..."
-	bash scripts/interview-microservice-demo.sh
-
 agent-eval:
 	@echo "Running deterministic Agent eval harness..."
 	@mkdir -p /tmp/allcallall-go-cache
@@ -299,7 +245,7 @@ rag-eval:
 rerank-eval:
 	@echo "Running deterministic RAG rerank eval harness..."
 	@mkdir -p /tmp/allcallall-go-cache
-	cd backend && GOCACHE=$${GOCACHE:-/tmp/allcallall-go-cache} go run ./cmd/allcallallctl rerank-eval -out ../docs/interview/generated-rerank-eval
+	cd backend && GOCACHE=$${GOCACHE:-/tmp/allcallall-go-cache} go run ./cmd/allcallallctl rerank-eval -out /tmp/allcallall-rerank-eval
 
 workflow-eval:
 	@echo "Running deterministic Workflow eval harness..."
@@ -325,35 +271,9 @@ python-rag-eval:
 	@echo "Running Python RAG Runtime eval..."
 	cd "$(AGENT_RUNTIME_DIR)/services/rag-runtime" && $(RAG_RUNTIME_PYTHON) -m allcallall_rag_runtime.eval_runner --out evals/reports
 
-agent-demo-report:
-	@echo "Generating combined Agent demo report..."
-	@mkdir -p /tmp/allcallall-go-cache
-	cd backend && GOCACHE=$${GOCACHE:-/tmp/allcallall-go-cache} go run ./cmd/allcallallctl eval -provider $${AGENT_PROVIDER:-rules} -out ../docs/interview/generated-agent-report
-
-resume-eval:
-	@echo "Generating resume-oriented Agent KPI report..."
-	@mkdir -p /tmp/allcallall-go-cache
-	cd backend && GOCACHE=$${GOCACHE:-/tmp/allcallall-go-cache} go run ./cmd/allcallallctl resume-eval -provider $${AGENT_PROVIDER:-rules} -out ../docs/interview/generated-resume-eval
-
-ai-portfolio-eval:
-	@echo "Generating AI Agent portfolio eval bundle..."
-	@mkdir -p /tmp/allcallall-go-cache
-	cd "$(AGENT_RUNTIME_DIR)/services/agent-runtime" && $(AGENT_RUNTIME_PYTHON) -m allcallall_agent_runtime.eval_runner --out evals/reports
-	cd "$(AGENT_RUNTIME_DIR)/services/rag-runtime" && $(RAG_RUNTIME_PYTHON) -m allcallall_rag_runtime.eval_runner --out evals/reports
-	cd backend && GOCACHE=$${GOCACHE:-/tmp/allcallall-go-cache} go run ./cmd/allcallallctl ai-portfolio-eval -provider $${AGENT_PROVIDER:-rules} -out ../docs/interview/generated-ai-portfolio-eval
-
-ai-agent-jd-eval: python-agent-eval python-rag-eval
-	@echo "Generating AI Agent JD eval bundle..."
-	$(PYTHON) scripts/ai_agent_jd_eval.py --out docs/interview/generated-ai-agent-jd-eval
-
 mcp-tool-server:
 	@echo "Starting MCP-compatible read-only tool server..."
 	cd backend && go run ./cmd/mcp-tool-server
-
-interview-bench:
-	@echo "Running local Agent/outbox benchmark..."
-	@mkdir -p /tmp/allcallall-go-cache
-	cd backend && GOCACHE=$${GOCACHE:-/tmp/allcallall-go-cache} go run ./cmd/interview-bench -conversations 25 -batch-size 50
 
 dashboard-bench:
 	@echo "Running enterprise dashboard and message-list benchmarks..."
@@ -372,21 +292,21 @@ chat-ws-replay-bench:
 
 web-contract-check:
 	@echo "Checking Web OpenAPI contract..."
-	cd web && npm run contract:check
+	pnpm --filter allcallall-web run contract:check
 
 web-performance-check:
 	@echo "Checking Web bundle budget..."
-	cd web && npm run build && npm run bundle:budget
+	pnpm --filter allcallall-web run build && pnpm --filter allcallall-web run bundle:budget
 
 verify:
 	@echo "Running verification suite (backend tests + typechecks)..."
 	@echo "NOTE: this does NOT run lint, the web/mobile test suites, or the"
 	@echo "      Python runtime tests. Use 'make verify-full' before declaring"
 	@echo "      a change ready - see AGENTS.md."
-	npm run deps:patch-check
+	pnpm run deps:patch-check
 	cd backend && go test ./...
-	cd web && npm run typecheck
-	cd mobile && npm run typecheck
+	pnpm --filter allcallall-web run typecheck
+	pnpm --filter allcallall-mobile run typecheck
 	@if [ -d "$(AGENT_RUNTIME_DIR)" ]; then \
 		cd "$(AGENT_RUNTIME_DIR)/services/agent-runtime" && $(AGENT_RUNTIME_PYTHON) -m pytest -p no:langsmith; \
 		cd "$(AGENT_RUNTIME_ABS_DIR)/services/rag-runtime" && $(RAG_RUNTIME_PYTHON) -m pytest -p no:langsmith; \
@@ -398,22 +318,23 @@ verify:
 	fi
 
 # verify-full is what "ready to merge" should mean: build, vet, the pagination
-# gate, every test suite, lint on all three clients, and the Python runtime
+# gate, every test suite, lint on all clients, and the Python runtime
 # tests - with no silent skips.
 verify-full:
 	@echo "Running the FULL verification suite..."
-	npm run deps:patch-check
+	pnpm run deps:patch-check
+	pnpm run test:docs && pnpm run docs:check
 	cd backend && go build ./...
 	cd backend && go vet ./...
 	cd backend && go run ./cmd/check-unbounded-find
-	cd backend && go test ./internal/...
-	cd web && npm run typecheck
-	cd web && npm run lint
-	cd web && npx vitest run
-	cd mobile && npm run typecheck
-	cd mobile && npm run lint
-	cd mobile && npm test
-	cd desktop && npm run check
+	cd backend && go test -race ./internal/...
+	pnpm --filter allcallall-web run typecheck
+	pnpm --filter allcallall-web run lint
+	pnpm --filter allcallall-web test
+	pnpm --filter allcallall-mobile run typecheck
+	pnpm --filter allcallall-mobile run lint
+	pnpm --filter allcallall-mobile test
+	pnpm --filter allcallall-desktop run check
 	@if [ ! -d "$(AGENT_RUNTIME_DIR)" ]; then \
 		echo "ERROR: allcallall-agent-runtime is required for verify-full."; \
 		echo "       Clone it as a sibling directory (see AGENTS.md)."; \
@@ -439,7 +360,7 @@ verify-full:
 # and the release manifest consistency audit (scripts/release-check.sh).
 release-check: verify-full web-contract-check helm-check
 	@echo "Checking documentation consistency..."
-	npm run test:docs && npm run docs:check
+	pnpm run test:docs && pnpm run docs:check
 	@echo "Checking release manifest consistency..."
 	bash scripts/release-check.sh
 	@echo "release-check passed."
@@ -453,11 +374,11 @@ release-stamp:
 
 dev-android:
 	@echo "Starting Metro bundler and Android emulator..."
-	cd mobile && npx expo start --android
+	pnpm --filter allcallall-mobile exec expo start --android
 
 dev-ios:
 	@echo "Starting Metro bundler and iOS simulator..."
-	cd mobile && npx expo start --ios
+	pnpm --filter allcallall-mobile exec expo start --ios
 
 # ===========================
 # Code Style
@@ -468,8 +389,9 @@ fmt:
 	cd backend && gofmt -w .
 
 lint:
-	@echo "Vetting backend, running backend linters, and linting web..."
+	@echo "Vetting backend, running backend linters, and linting web + mobile..."
 	cd backend && go vet ./...
 	cd backend && go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.14.0 run
 	cd backend && go run ./cmd/check-unbounded-find
-	cd web && npm run lint
+	pnpm --filter allcallall-web run lint
+	pnpm --filter allcallall-mobile run lint

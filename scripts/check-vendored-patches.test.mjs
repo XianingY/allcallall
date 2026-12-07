@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFileSync, realpathSync } from "node:fs";
+import { readdirSync, readFileSync, realpathSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
 import test from "node:test";
@@ -14,6 +14,21 @@ const expectedPatches = {
   "node-forge": "1.4.1-patched.0",
 };
 
+function collectRelativeFiles(dir, prefix = "") {
+  const entries = readdirSync(dir, { withFileTypes: true });
+  const files = [];
+  for (const entry of entries) {
+    if (entry.name === "node_modules") continue;
+    const rel = prefix ? path.join(prefix, entry.name) : entry.name;
+    if (entry.isDirectory()) {
+      files.push(...collectRelativeFiles(path.join(dir, entry.name), rel));
+    } else if (entry.isFile()) {
+      files.push(rel);
+    }
+  }
+  return files.sort();
+}
+
 test("the workspace resolves vendored security patches", () => {
   for (const [packageName, expectedVersion] of Object.entries(expectedPatches)) {
     const installedManifestPath = requireFromRoot.resolve(`${packageName}/package.json`);
@@ -25,9 +40,19 @@ test("the workspace resolves vendored security patches", () => {
     );
 
     assert.equal(installedManifest.version, expectedVersion);
-    assert.equal(installedRoot, vendoredRoot);
     assert.equal(vendoredManifest.devDependencies, undefined);
     assert.equal(vendoredManifest.scripts, undefined);
+
+    // Under npm file: links symlink directly to patches/<pkg>; under pnpm
+    // hoisted linker, file: dependencies are hardlinked/copied into node_modules.
+    // Either way, every file in patches/<pkg> must match byte-for-byte.
+    if (installedRoot !== vendoredRoot) {
+      for (const rel of collectRelativeFiles(vendoredRoot)) {
+        const expectedBytes = readFileSync(path.join(vendoredRoot, rel));
+        const actualBytes = readFileSync(path.join(installedRoot, rel));
+        assert.deepEqual(actualBytes, expectedBytes, `${packageName}/${rel} diverged from vendored patch`);
+      }
+    }
   }
 });
 

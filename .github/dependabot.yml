@@ -28,38 +28,21 @@ updates:
         update-types: ["major"]
     target-branch: "main"
 
-  # ---------------------------------------------------------------------
-  # npm ecosystems are deliberately absent.
-  #
-  # Dependabot cannot produce a usable npm PR for this repository. On
-  # 2026-10-11 it opened grouped PRs for /web, /mobile and / (electron) and
-  # every one of them changed package.json **without touching
-  # package-lock.json**. `npm ci` then refuses to install, and the failure is
-  # identical across every job that installs: Web, Mobile, Desktop and OpenAPI
-  # Contract Drift all went red together on all three PRs. The commits were
-  # unmergeable by construction - not flaky, just wrong.
-  #
-  # The cause is the same one documented in the repo's memory file: this
-  # lockfile is a monorepo-wide artifact carrying platform-specific optional
-  # dependencies (the rolldown native binding, ajv's draft-04 schema, the
-  # @esbuild/* set). Regenerating it drops entries for other platforms, which is
-  # npm bug cli/4828. Any tool that rewrites the lock from a partial view of
-  # the workspace produces a lock that fails on Linux.
-  #
-  # So npm dependencies are updated deliberately and locally:
-  #
-  #   npm install -w <workspace> <pkg>@<version>
-  #   npm ci --dry-run                 # local sanity check
-  #   # and the check that actually matters - simulate the container:
-  #   mkdir -p /tmp/v/web && cp package.json package-lock.json /tmp/v/ \
-  #     && cp -r patches /tmp/v/ && cp web/package.json /tmp/v/web/ \
-  #     && (cd /tmp/v && npm ci --workspace=web --dry-run)
-  #
-  # and version bumps are verified with `npm run audit:ci --registry=https://registry.npmjs.org`
-  # (the default mirror does not implement the audit API). gomod, docker and
-  # github-actions below still work normally and stay enabled - the two base
-  # image groups and the actions group merged cleanly on 2026-10-11.
-  # ---------------------------------------------------------------------
+  # JS/TS monorepo uses pnpm workspaces (pnpm-lock.yaml) so cross-platform
+  # optional dependencies are preserved cleanly in the lockfile without
+  # hitting npm/cli#4828. Dependabot's "npm" ecosystem natively reads and
+  # updates pnpm-lock.yaml from the workspace root.
+  - package-ecosystem: "npm"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 4
+    groups:
+      js-minor-and-patch:
+        update-types: ["minor", "patch"]
+      js-major:
+        update-types: ["major"]
+    target-branch: "main"
 
   # Bundle every GitHub Action bump into ONE PR instead of one-per-action
   # (setup-go/setup-node/setup-python/upload-artifact were each opening their

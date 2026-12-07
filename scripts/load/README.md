@@ -153,7 +153,7 @@ Approved-write idempotency check:
 
 Use `api-qps-bench.mjs` for live MySQL/Redis + Gin API measurements. It reports request count, QPS, p50/p95/p99 latency, error rate, and status counts as JSON.
 
-The latest recorded local snapshot is documented in `docs/archive/reports/load-test-results.md` under "Core API QPS Benchmark"; do not copy JWT-bearing `login.json` artifacts into the repo.
+Do not copy JWT-bearing `login.json` artifacts into the repo.
 
 ```bash
 BASE_URL=http://localhost:8080 \

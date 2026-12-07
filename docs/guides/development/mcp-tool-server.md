@@ -33,7 +33,7 @@ The generated config has this shape:
     "allcallall": {
       "command": "go",
       "args": ["run", "./cmd/mcp-tool-server"],
-      "cwd": "/Users/byzantium/github/AllCallAll/backend",
+      "cwd": "/path/to/allcallall/backend",
       "env": {
         "CONFIG_PATH": "./configs/config.yaml",
         "MCP_ORGANIZATION_ID": "1",

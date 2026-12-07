@@ -62,14 +62,14 @@ details.
 
 ## Quick Start
 
-Prerequisites: Go 1.26, Node.js 24 with npm, Docker Compose, and a sibling
+Prerequisites: Go 1.26, Node.js 24 with pnpm 10, Docker Compose, and a sibling
 checkout of the Python runtime when Agent/RAG features are needed.
 
 Install JavaScript dependencies from the repository root and start MySQL and
 Redis:
 
 ```bash
-npm ci
+pnpm install --frozen-lockfile
 ./scripts/development/start-services.sh
 ```
 
@@ -83,8 +83,7 @@ CONFIG_PATH=./configs/config.yaml go run ./cmd/server
 In another terminal, start the Web client:
 
 ```bash
-cd web
-npm run dev
+pnpm --filter allcallall-web run dev
 ```
 
 The Web app is served at `http://localhost:5173`; the API health endpoint is
@@ -103,7 +102,7 @@ and Agent runtime setup, follow the maintained [Quick Start](docs/getting-starte
 | `infra/` | Local infrastructure, images, Kubernetes manifests, and Helm chart |
 | `deploy/` | Deployment-oriented configuration and scripts |
 | `contracts/` | Legacy fixtures; authoritative schemas live in the Python runtime repository |
-| `docs/` | Maintained product documentation and clearly labeled archives |
+| `docs/` | Maintained product documentation |
 
 ## Documentation
 
@@ -138,8 +137,8 @@ test suites.
 
 Contributions are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md), follow the
 [Code of Conduct](CODE_OF_CONDUCT.md), and use the issue and pull-request
-templates. Dependency installation for `web/` and `mobile/` must always run
-from the repository root so the root `package-lock.json` remains authoritative.
+templates. Dependency installation for `web/`, `mobile/`, and `desktop/` must always run
+from the repository root via `pnpm` so the root `pnpm-lock.yaml` remains authoritative.
 
 ## Security and Support
 

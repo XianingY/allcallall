@@ -1,8 +1,8 @@
 # AllCallAll Documentation
 
 This is the canonical documentation index for the AllCallAll product repository.
-The maintained pages below describe current behavior; historical plans, reports,
-and portfolio material are kept separately under the archive.
+The maintained pages below describe current product architecture, development,
+deployment, operations, and API contracts.
 
 English documentation is authoritative. Start with the root
 [project overview](../README.md), then use the task-oriented and reference pages
@@ -93,9 +93,3 @@ The Python Agent/RAG runtime is maintained in the sibling
 repository. It owns orchestration, retrieval, reranking, grounding, citations,
 tool proposals, and evaluation. Its own `docs/README.md` is the canonical runtime
 documentation index.
-
-## Archive
-
-[Archived documentation](archive/README.md) contains historical portfolio
-material, reports, and implementation plans. Archive content is retained for
-traceability and is not maintained as current product guidance.

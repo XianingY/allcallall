@@ -208,49 +208,6 @@ cd web && npm run build && npm run bundle:budget
 ./scripts/secret-scan.sh
 ```
 
----
-
-### 演示与面试栈
-
-#### `interview-stack.sh`
-一键拉起完整面试栈（MySQL / Redis / Elasticsearch / migration / MCP / sandbox / RAG / agent-runtime / backend / web）。
-
-```bash
-./scripts/interview-stack.sh
-```
-
-#### `interview-demo.sh`
-本地模式的一键演示，生成会话种子数据并产出报告目录。
-
-```bash
-MODE=local AGENT_PROVIDER=mock_llm ./scripts/interview-demo.sh
-```
-
-#### `interview-microservice-demo.sh`
-面向已运行栈的微服务拆分演示（HTTP + WebSocket）。
-
-```bash
-BASE_URL=http://localhost:8080 ./scripts/interview-microservice-demo.sh
-```
-
----
-
-### 一次性工具脚本
-
-#### `ai_agent_jd_eval.py`
-按 JD 维度评估 Agent 能力的离线打分脚本（读取 JSON 输入，产出评估报告）。
-
-```bash
-python3 scripts/ai_agent_jd_eval.py --help
-```
-
-#### `split_agent_service.py`
-按函数名把 `backend/internal/agent/service.go` 拆分为多个文件的重构辅助脚本（一次性工具，非日常使用）。
-
-```bash
-python3 scripts/split_agent_service.py
-```
-
 ## 🚀 快速开始
 
 ### 初次设置

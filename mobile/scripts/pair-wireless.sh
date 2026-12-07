@@ -3,7 +3,7 @@
 # AllCallAll - 快速无线调试配对脚本
 # Quick Wireless Debugging Pairing Script
 
-ADB_PATH="/Users/byzantium/Library/Android/sdk/platform-tools/adb"
+ADB_PATH="$(command -v adb 2>/dev/null || echo "${ANDROID_HOME:-$HOME/Library/Android/sdk}/platform-tools/adb")"
 
 echo "╔══════════════════════════════════════════════════════════════╗"
 echo "║        AllCallAll - 无线调试配对工具                         ║"

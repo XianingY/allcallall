@@ -5,7 +5,7 @@
 
 set -e
 
-ADB_PATH="/Users/byzantium/Library/Android/sdk/platform-tools/adb"
+ADB_PATH="$(command -v adb 2>/dev/null || echo "${ANDROID_HOME:-$HOME/Library/Android/sdk}/platform-tools/adb")"
 
 echo "╔══════════════════════════════════════════════════════════════╗"
 echo "║      AllCallAll - Android 无线调试配置向导                   ║"
@@ -176,7 +176,7 @@ echo "💡 使用提示"
 echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
 echo ""
 echo "启动开发服务器（WiFi 模式）:"
-echo "  cd /Users/byzantium/github/allcall/mobile"
+echo "  cd mobile"
 echo "  npm run start:dev-client:lan"
 echo ""
 echo "或使用现有的调试脚本（会自动配置端口转发）:"
