@@ -53,12 +53,10 @@ services:
       - allcallall_network
 
   elasticsearch:
-    profiles: ["interview-infra", "search"]
+    profiles: ["search"]
     build:
       context: ./elasticsearch
-      args:
-        ELASTICSEARCH_VERSION: "8.19.10"
-    image: ${ELASTICSEARCH_IMAGE:-allcallall-elasticsearch-ik:8.19.10}
+    image: ${ELASTICSEARCH_IMAGE:-allcallall-elasticsearch-ik:8.19.22}
     environment:
       discovery.type: single-node
       xpack.security.enabled: "false"
@@ -313,6 +311,8 @@ services:
       - mysql
       - kafka
     environment:
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET}
       DB_DSN: allcallall:${MYSQL_PASSWORD}@tcp(mysql:3306)/allcallall_db?parseTime=true&charset=utf8mb4&loc=Local
       CONFIG_PATH: /app/configs/config.yaml
       KAFKA_BROKERS: ${KAFKA_BROKERS:-kafka:9092}
@@ -334,6 +334,8 @@ services:
       - mysql
       - elasticsearch
     environment:
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET}
       DB_DSN: allcallall:${MYSQL_PASSWORD}@tcp(mysql:3306)/allcallall_db?parseTime=true&charset=utf8mb4&loc=Local
       CONFIG_PATH: /app/configs/config.yaml
       ELASTICSEARCH_URL: ${ELASTICSEARCH_URL:-http://elasticsearch:9200}

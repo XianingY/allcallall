@@ -43,6 +43,11 @@ spec:
                 secretKeyRef:
                   name: {{ .Values.external.mysql.secretName }}
                   key: {{ .Values.external.mysql.dsnKey }}
+            - name: JWT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.external.mysql.secretName }}
+                  key: {{ .Values.external.mysql.jwtSecretKey | default "jwt-secret" }}
             - name: CONFIG_PATH
               value: /app/configs/config.yaml
           resources:

@@ -18,17 +18,17 @@ COPY . .
 
 ARG TARGETARCH
 RUN --mount=type=cache,target=/go/pkg/mod \
-    CGO_ENABLED=0 GOOS=linux GOARCH=${TARGETARCH:-amd64} \
-    go build -ldflags='-w -s' -o /out/server ./cmd/server && \
-    go build -ldflags='-w -s' -o /out/user-service ./cmd/user-service && \
-    go build -ldflags='-w -s' -o /out/agent-worker ./cmd/agent-worker && \
-    go build -ldflags='-w -s' -o /out/outbox-worker ./cmd/outbox-worker && \
-    go build -ldflags='-w -s' -o /out/data-worker ./cmd/data-worker && \
-    go build -ldflags='-w -s' -o /out/search-worker ./cmd/search-worker && \
-    go build -ldflags='-w -s' -o /out/cleanup-worker ./cmd/cleanup-worker && \
-    go build -ldflags='-w -s' -o /out/sandbox-service ./cmd/sandbox-service && \
-    go build -ldflags='-w -s' -o /out/migrate ./cmd/migrate && \
-    go build -ldflags='-w -s' -o /out/interview-seed ./cmd/interview-seed
+    export CGO_ENABLED=0 GOOS=linux GOARCH=${TARGETARCH:-amd64} && \
+    go build -trimpath -ldflags='-w -s' -o /out/server ./cmd/server && \
+    go build -trimpath -ldflags='-w -s' -o /out/user-service ./cmd/user-service && \
+    go build -trimpath -ldflags='-w -s' -o /out/agent-worker ./cmd/agent-worker && \
+    go build -trimpath -ldflags='-w -s' -o /out/outbox-worker ./cmd/outbox-worker && \
+    go build -trimpath -ldflags='-w -s' -o /out/data-worker ./cmd/data-worker && \
+    go build -trimpath -ldflags='-w -s' -o /out/search-worker ./cmd/search-worker && \
+    go build -trimpath -ldflags='-w -s' -o /out/cleanup-worker ./cmd/cleanup-worker && \
+    go build -trimpath -ldflags='-w -s' -o /out/sandbox-service ./cmd/sandbox-service && \
+    go build -trimpath -ldflags='-w -s' -o /out/migrate ./cmd/migrate && \
+    go build -trimpath -ldflags='-w -s' -o /out/interview-seed ./cmd/interview-seed
 
 FROM alpine:3.24@sha256:294b683cb724975bec92580e1e685676bd4b50bda910ddb8c51d4cabeaec77e6
 

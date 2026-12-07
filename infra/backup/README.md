@@ -53,8 +53,9 @@ ExecStart=/usr/local/bin/backup.sh
 
 ```bash
 tar -xzf allcallall-<ts>.tar.gz -C /tmp/restore
-mysql < /tmp/restore/mysql.sql          # 逻辑恢复
-redis-cli --pipe < /tmp/restore/redis.rdb  # 或停服后替换 dump.rdb 重启
+gunzip -c /tmp/restore/mysql.sql.gz | mysql      # 逻辑恢复 MySQL
+# Redis RDB 为二进制快照，须先停服再替换 dump.rdb 后启动（不可用 redis-cli --pipe）
+systemctl stop redis && cp /tmp/restore/redis.rdb /var/lib/redis/dump.rdb && systemctl start redis
 ```
 
 ## 验收：怎么确认备份真的有效

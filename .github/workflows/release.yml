@@ -19,8 +19,18 @@ permissions:
   id-token: write
 
 jobs:
+  release-check:
+    name: Verify release manifest consistency
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - name: Run release consistency check
+        run: bash scripts/release-check.sh
+
   images:
     name: Build, scan and push (${{ matrix.name }})
+    needs: [release-check]
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     strategy:
@@ -66,6 +76,7 @@ jobs:
           image-ref: ghcr.io/xianingy/allcallall/${{ matrix.name }}:${{ github.sha }}
           format: table
           severity: HIGH,CRITICAL
+          trivyignores: .trivyignore
           ignore-unfixed: true
           exit-code: "1"
       # Produce an SBOM before the image is published, so a consumer can answer
@@ -115,4 +126,4 @@ jobs:
           # signature fails the release instead of shipping unattested images.
           cosign verify "$digest" \
             --certificate-oidc-issuer https://token.actions.githubusercontent.com \
-            --certificate-identity-regexp "^https://github\.com/${GITHUB_REPOSITORY}/.*$" | tail -n 1
+            --certificate-identity-regexp "^https://github\.com/${GITHUB_REPOSITORY}/\.github/workflows/release\.yml@refs/tags/${GITHUB_REF_NAME}$" | tail -n 1

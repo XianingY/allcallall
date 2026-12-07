@@ -85,6 +85,9 @@ spec:
             {{- end }}
             - name: FCM_SERVICE_ACCOUNT_PATH
               value: {{ $root.Values.fcm.serviceAccountPath | quote }}
+            {{- else }}
+            - name: FCM_DISABLED
+              value: "true"
             {{- end }}
             - name: HTTP_PORT
               value: "8080"

@@ -47,6 +47,8 @@ services:
         condition: service_healthy
     environment:
       APP_ENV: production
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET}
       DB_DSN: allcallall:${MYSQL_PASSWORD}@tcp(mysql:3306)/allcallall_db?parseTime=true&charset=utf8mb4&loc=Local
       CONFIG_PATH: /app/configs/config.yaml
     volumes:
@@ -82,6 +84,7 @@ services:
       CONFIG_PATH: /app/configs/config.yaml
       WEBRTC_ICE_SERVERS_JSON: '[{"urls":["stun:${TURN_HOST}:3478","turn:${TURN_HOST}:3478?transport=udp","turn:${TURN_HOST}:3478?transport=tcp","turns:${TURN_HOST}:5349?transport=tcp"],"username":"${TURN_USERNAME}","credential":"${TURN_PASSWORD}"}]'
       FCM_SERVICE_ACCOUNT_PATH: ${FCM_SERVICE_ACCOUNT_PATH:-}
+      FCM_DISABLED: "${FCM_DISABLED:-false}"
       WS_PING_INTERVAL: ${WS_PING_INTERVAL:-30s}
       WS_PONG_WAIT: ${WS_PONG_WAIT:-60s}
       TRANSLATION_ENABLED: "${TRANSLATION_ENABLED:-false}"

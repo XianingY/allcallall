@@ -42,6 +42,11 @@ app.kubernetes.io/component: {{ .component }}
     secretKeyRef:
       name: {{ .Values.external.mysql.secretName }}
       key: {{ .Values.external.mysql.dsnKey }}
+- name: JWT_SECRET
+  valueFrom:
+    secretKeyRef:
+      name: {{ .Values.external.mysql.secretName }}
+      key: {{ .Values.external.mysql.jwtSecretKey | default "jwt-secret" }}
 - name: REDIS_PASSWORD
   valueFrom:
     secretKeyRef:

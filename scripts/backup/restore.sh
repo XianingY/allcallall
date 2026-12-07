@@ -77,9 +77,14 @@ log "MySQL restore complete."
 
 # ---- Redis ----
 log "Restoring Redis from ${RDB_FILE}"
+# Stop Redis BEFORE copying dump.rdb; otherwise `docker restart` sends SIGTERM
+# to the live process, causing Redis to run a graceful shutdown SAVE that
+# overwrites the restored /data/dump.rdb with pre-restore in-memory state.
+log "Stopping ${REDIS_CONTAINER} so shutdown SAVE cannot overwrite the restored RDB."
+docker stop "${REDIS_CONTAINER}" >/dev/null
 docker cp "${RDB_FILE}" "${REDIS_CONTAINER}:/data/dump.rdb" >/dev/null
-log "Restarting ${REDIS_CONTAINER} to reload the RDB snapshot."
-docker restart "${REDIS_CONTAINER}" >/dev/null
+log "Starting ${REDIS_CONTAINER} to load the restored RDB snapshot."
+docker start "${REDIS_CONTAINER}" >/dev/null
 # Give Redis a moment to come back and confirm it loaded.
 sleep 3
 docker exec "${REDIS_CONTAINER}" redis-cli "${redis_cli_auth[@]}" ping >/dev/null \

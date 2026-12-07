@@ -10,6 +10,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
 jobs:
   backend:
     name: Backend
@@ -38,7 +42,7 @@ jobs:
           working-directory: backend
       - name: Docs consistency
         working-directory: .
-        run: npm run test:docs && npm run docs:check
+        run: node --test scripts/check-docs-consistency.test.mjs && node scripts/check-docs-consistency.mjs
       - name: Pagination gate (no unbounded list Find)
         # 拦截新增的"面向用户列表端点裸写 .Find(&...) 不加 .Limit"回归。
         # 存量违规在 cmd/check-unbounded-find 的 allowlist 中豁免，治理后移除。
@@ -171,38 +175,34 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v7
         with:
           node-version: "24"
-          cache: npm
-          cache-dependency-path: package-lock.json
+          cache: pnpm
       - name: Install
         working-directory: .
-        run: npm ci
-      - name: Unit tests
+        run: pnpm install --frozen-lockfile
+      - name: Test runners coverage gate, unit tests (incl. shared E2EE), and jest-expo
         working-directory: mobile
-        run: npm run test:unit
-      - name: Unit tests (React Native / Expo, jest-expo)
-        working-directory: mobile
-        run: npm run test:jest
+        run: pnpm test
       - name: TypeScript
         working-directory: mobile
-        run: npx tsc --noEmit
+        run: pnpm run typecheck
       - name: Lint
         working-directory: mobile
-        run: npm run lint
+        run: pnpm run lint
       - name: Production bundle (Metro)
         # `expo export` runs Metro end-to-end for iOS and Android, catching
         # bundling/asset/entry errors that tsc and unit tests cannot. It also
-        # guards the `main` entry against npm-workspaces hoisting regressions.
+        # guards the `main` entry against workspace hoisting regressions.
         working-directory: mobile
-        run: npm run export
+        run: pnpm run export
       - name: Verify vendored dependency patches
         working-directory: .
-        run: npm run deps:patch-check
+        run: pnpm run deps:patch-check
       - name: Dependency audit
-        # Runs once, at the root: the lockfile is the workspace root's, so
-        # auditing from web/ and mobile/ separately was the same tree twice.
+        # Runs once, at the root: pnpm-lock.yaml is the single workspace lockfile.
         #
         # braces and node-forge are resolved to reviewed local patches until
         # fixed upstream releases are available. deps:patch-check verifies the
@@ -214,7 +214,7 @@ jobs:
         #     (GHSA-86w9-cpqp-85rv)
         #     patched locally as node-forge@1.4.1-patched.0
         working-directory: .
-        run: npm audit --audit-level=high
+        run: pnpm audit --audit-level=high
 
   web:
     name: Web
@@ -222,29 +222,26 @@ jobs:
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v7
         with:
           node-version: "24"
-          cache: npm
-          cache-dependency-path: package-lock.json
+          cache: pnpm
       - name: Install
         working-directory: .
-        run: npm ci
-      - name: Generate API types
+        run: pnpm install --frozen-lockfile --filter allcallall-web...
+      - name: Contract check (verifies committed schema.d.ts matches docs/api/openapi.yaml)
         working-directory: web
-        run: npm run generate:api
-      - name: Contract check
-        working-directory: web
-        run: npm run contract:check
+        run: pnpm run contract:check
       - name: TypeScript
         working-directory: web
-        run: npm run typecheck
+        run: pnpm run typecheck
       - name: Lint
         working-directory: web
-        run: npm run lint
+        run: pnpm run lint
       - name: Unit tests with coverage gate
         working-directory: web
-        run: npm run test:coverage
+        run: pnpm run test:coverage
       - name: Upload coverage report
         if: always()
         uses: actions/upload-artifact@v7
@@ -256,16 +253,16 @@ jobs:
       # lockfile.
       - name: Build
         working-directory: web
-        run: npm run build
+        run: pnpm run build
       - name: Bundle budget
         working-directory: web
-        run: npm run bundle:budget
+        run: pnpm run bundle:budget
       - name: Install Playwright Chromium
         working-directory: web
-        run: npx playwright install --with-deps chromium
+        run: pnpm exec playwright install --with-deps chromium
       - name: Browser E2E
         working-directory: web
-        run: npx playwright test
+        run: pnpm exec playwright test
 
   authenticated-web-e2e:
     name: Authenticated Beta Web E2E
@@ -282,26 +279,27 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         if: ${{ env.WEB_SMOKE_BASE_URL != '' }}
+      - uses: pnpm/action-setup@v4
+        if: ${{ env.WEB_SMOKE_BASE_URL != '' }}
       - uses: actions/setup-node@v7
         if: ${{ env.WEB_SMOKE_BASE_URL != '' }}
         with:
           node-version: "24"
-          cache: npm
-          cache-dependency-path: package-lock.json
+          cache: pnpm
       - name: Install
         if: ${{ env.WEB_SMOKE_BASE_URL != '' }}
         working-directory: .
-        run: npm ci
+        run: pnpm install --frozen-lockfile --filter allcallall-web...
       - name: Install Playwright Chromium
         if: ${{ env.WEB_SMOKE_BASE_URL != '' }}
         working-directory: web
-        run: npx playwright install --with-deps chromium
+        run: pnpm exec playwright install --with-deps chromium
       - name: Authenticated Web smoke
         if: ${{ env.WEB_SMOKE_BASE_URL != '' }}
         working-directory: web
         env:
           WEB_E2E_BASE_URL: ${{ env.WEB_SMOKE_BASE_URL }}
-        run: npx playwright test --project=desktop
+        run: pnpm exec playwright test --project=desktop
 
   desktop:
     name: Desktop
@@ -309,17 +307,17 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v7
         with:
           node-version: "24"
-          cache: npm
-          cache-dependency-path: package-lock.json
+          cache: pnpm
       - name: Install
         working-directory: .
-        run: npm ci --workspace=desktop
+        run: pnpm install --frozen-lockfile --filter allcallall-desktop...
       - name: Check
         working-directory: desktop
-        run: npm run check
+        run: pnpm run check
       - name: Build unpacked shell
         working-directory: desktop
-        run: npm run build
+        run: pnpm run build

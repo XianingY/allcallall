@@ -41,6 +41,25 @@ check_tags infra/docker-compose.production.yml ':v[0-9]+\.[0-9]+\.[0-9]+' 's/^:/
 check_tags backend/README.md 'v[0-9]+\.[0-9]+\.[0-9]+' ''
 check_tags docs/architecture/python-runtime-integration.md 'v[0-9]+\.[0-9]+\.[0-9]+' ''
 
+# Verify every Helm images.<key>.repository agrees with release/manifest.yaml.
+check_helm_repo() {
+  local helm_key="$1" manifest_key="$2"
+  local helm_repo manifest_repo
+  helm_repo="$(awk -v k="$helm_key" '/^images:/{in_img=1;next} in_img && /^[^ ]/{in_img=0} in_img && $0 ~ "^  " k ":"{in_k=1;next} in_k && /^  [^ ]/{in_k=0} in_k && /^    repository:/{print $2;exit}' infra/helm/allcallall/values.yaml)"
+  manifest_repo="$(awk -v k="$manifest_key" '/^images:/{in_img=1;next} in_img && /^[^ ]/{in_img=0} in_img && $0 ~ "^  " k ":"{in_k=1;next} in_k && /^  [^ ]/{in_k=0} in_k && /^    repository:/{print $2;exit}' "$manifest")"
+  if [[ -z "$helm_repo" || "$helm_repo" != "$manifest_repo" ]]; then
+    fail "Helm images.$helm_key.repository ($helm_repo) disagrees with manifest images.$manifest_key.repository ($manifest_repo)"
+  fi
+}
+
+check_helm_repo backend backend
+check_helm_repo agentRuntime agent-runtime
+check_helm_repo ragRuntime rag-runtime
+check_helm_repo sandboxControlPlane sandbox-control-plane
+check_helm_repo sandboxRunner sandbox-runner
+check_helm_repo sandboxSupervisor sandbox-supervisor
+check_helm_repo web web
+
 # Chart appVersion has no leading v.
 app_version="$(grep -hoE '^appVersion: "[0-9]+\.[0-9]+\.[0-9]+"' infra/helm/allcallall/Chart.yaml | sed 's/^appVersion: "//;s/"$//')"
 if [[ "$app_version" != "${version#v}" ]]; then
@@ -75,7 +94,7 @@ check_client desktop "$(node -p "require('./desktop/package.json').version")" "$
 
 # 4. Runtime repo pin and contract hash, when the runtime repo is checked out
 #    (sibling or in-tree, matching the Makefile lookup order).
-runtime_dir="$(for d in allcallall-agent-runtime ../allcallall-agent-runtime; do [[ -d "$d" ]] && { echo "$d"; break; }; done)"
+runtime_dir="$(for d in allcallall-agent-runtime ../allcallall-agent-runtime; do [[ -d "$d" ]] && { echo "$d"; break; }; done || true)"
 if [[ -n "$runtime_dir" ]]; then
   pinned_sha="$(awk '/^  allcallall-agent-runtime:/{f=1;next} f&&/^    sha:/{print $2;exit}' "$manifest")"
   head_sha="$(git -C "$runtime_dir" rev-parse HEAD)"

@@ -12,7 +12,7 @@ permissions:
 
 concurrency:
   group: platform-ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
   python-runtimes:
@@ -199,21 +199,21 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v7
         with:
           node-version: "24"
-          cache: npm
-          cache-dependency-path: package-lock.json
+          cache: pnpm
       - name: Install workspace dependencies
-        run: npm ci
+        run: pnpm install --frozen-lockfile --filter allcallall-web...
       - name: Regenerate API types
         working-directory: web
-        run: npm run generate:api
+        run: pnpm run generate:api
       - name: Verify generated contract is committed
         run: git diff --exit-code -- packages/api-types/schema.d.ts
       - name: Verify handwritten clients use the shared contract
         working-directory: web
-        run: npm run contract:check
+        run: pnpm run contract:check
 
   helm:
     name: Helm and Kubernetes Schema
@@ -224,6 +224,8 @@ jobs:
       - uses: azure/setup-helm@v5.0.1
         with:
           version: v3.17.3
+      - name: Verify release manifest consistency
+        run: bash scripts/release-check.sh
       - name: Lint chart
         run: |
           helm lint infra/helm/allcallall

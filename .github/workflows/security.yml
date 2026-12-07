@@ -25,6 +25,10 @@ permissions:
   contents: read
   pull-requests: read
 
+concurrency:
+  group: security-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
 jobs:
   gitleaks:
     name: gitleaks detect
@@ -80,8 +84,8 @@ jobs:
           # Scan every commit, not just the event range. This is the point.
           GITLEAKS_LOG_OPTS: "--all"
 
-  trivy-fs:
-    name: Trivy filesystem scan
+  trivy-fs-go:
+    name: Trivy filesystem scan (Go)
     # Awareness only — surfaces new CVEs WITHOUT blocking PR merges. Runs on the
     # weekly schedule and on manual dispatch.
     if: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
@@ -89,8 +93,6 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
-
-      # Go module dependencies (backend).
       - name: Scan backend (Go modules)
         uses: aquasecurity/trivy-action@v0.36.0
         with:
@@ -101,13 +103,21 @@ jobs:
           ignore-unfixed: true
           exit-code: "1"
 
-      # Frontend dependencies (web npm workspace).
-      - name: Scan web (npm)
+  trivy-fs-js:
+    name: Trivy filesystem scan (pnpm workspace)
+    # Scans the repository root so Trivy picks up pnpm-lock.yaml across all JS/TS
+    # workspaces (web, mobile, desktop, packages/*).
+    if: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - name: Scan JS/TS workspace (pnpm-lock.yaml)
         uses: aquasecurity/trivy-action@v0.36.0
         with:
           scan-type: fs
-          scan-ref: web
+          scan-ref: .
           format: table
-          severity: CRITICAL
+          severity: HIGH,CRITICAL
           ignore-unfixed: true
           exit-code: "1"

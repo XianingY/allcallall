@@ -25,7 +25,7 @@ images:
     tag: v0.3.0
     pullPolicy: IfNotPresent
   sandboxRunner:
-    repository: ghcr.io/xianingy/allcallall/sandbox-runner
+    repository: ghcr.io/xianingy/allcallall-agent-runtime/sandbox-runner
     tag: v0.3.0
     pullPolicy: IfNotPresent
   sandboxSupervisor:
@@ -47,6 +47,7 @@ external:
     sandboxReceiptDsnKey: sandbox-receipt-mysql-dsn
     mcpCapabilityPrivateKeyKey: mcp-capability-ed25519-private-key
     sandboxCapabilityPublicKeyKey: sandbox-capability-ed25519-public-key
+    jwtSecretKey: jwt-secret
     egressCIDRs: []
   redis:
     address: redis.example.internal:6379
@@ -77,6 +78,7 @@ secrets:
   # Matching base64-encoded 32-byte Ed25519 public key.
   sandboxCapabilityPublicKey: ""
   redisPassword: ""
+  jwtSecret: ""
   openbaoToken: ""
 
 # Firebase Cloud Messaging, required for incoming call notifications.

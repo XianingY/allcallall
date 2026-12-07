@@ -116,13 +116,8 @@ data:
           - labels:
               level:
               logger:
-          # The backend masks client IPs (see internal/server/middleware.go), so
-          # nothing here needs to; the stage is here so that if a line arrives
-          # with no parseable level it still lands in a queryable stream.
-          - output:
-              source: output
 {{- if $root.Values.logging.extraScrapeConfigs }}
-{{ toYaml $root.Values.logging.extraScrapeConfigs | indent 4 }}
+{{ toYaml $root.Values.logging.extraScrapeConfigs | indent 6 }}
 {{- end }}
 ---
 apiVersion: apps/v1
@@ -150,16 +145,10 @@ spec:
       # the beginning after a node reboot.
       volumes:
         - name: positions
+          emptyDir: {}
+        - name: varlogpods
           hostPath:
-            path: /var/lib/promtail
-            type: DirectoryOrCreate
-        - name: varlog
-          hostPath:
-            path: /var/log
-            type: Directory
-        - name: containerlogs
-          hostPath:
-            path: /var/lib/containers
+            path: /var/log/pods
             type: Directory
         - name: config
           configMap:
@@ -180,19 +169,22 @@ spec:
           resources:
             {{- toYaml $root.Values.logging.resources | nindent 12 }}
           securityContext:
-            {{- include "allcallall.containerSecurityContext" $root | nindent 12 }}
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+            readOnlyRootFilesystem: true
+            runAsUser: 0
+            runAsGroup: 0
+            seccompProfile:
+              type: RuntimeDefault
           volumeMounts:
             - name: config
               mountPath: /etc/promtail
+              readOnly: true
             - name: positions
               mountPath: /run/promtail
-            - name: varlog
-              mountPath: /var/log
-              readOnly: true
-            # Read-only would be nice; some node runtimes keep the CRI socket
-            # and the container log symlinks on the same path.
-            - name: containerlogs
-              mountPath: /var/lib/containers
+            - name: varlogpods
+              mountPath: /var/log/pods
               readOnly: true
       tolerations:
         # A log collector has to run on control-plane and infra nodes too, or the

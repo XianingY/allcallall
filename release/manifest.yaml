@@ -23,11 +23,10 @@ repositories:
     remote: https://github.com/XianingY/allcallall
     # Stamped by `make release-stamp` immediately before tagging; the tagged
     # commit's SHA is written here so the manifest is self-referential.
-    # Re-stamped on 2026-10-11: the history rewrite that purged leaked
-    # credentials from seven deployment docs (three path generations) gave
-    # every commit a new SHA, so this points at the rewritten v0.3.0 tag
-    # rather than the original commit that no longer exists.
-    sha: deb6f3f747958def968826dde03c8982c805f6df
+    # Re-stamped after history cleanup (git filter-repo purged historical
+    # node_modules, compiled binaries, Android bugreport zip, ML models, and
+    # portfolio/interview artifacts), pointing at the rewritten v0.3.0 tag.
+    sha: aa7f8af0e2e55ad5003d8e8cfe0625d4be65f8b2
   allcallall-agent-runtime:
     remote: https://github.com/XianingY/allcallall-agent-runtime
     sha: 15b1b77e192927848e860c36e3c12c9d2118d116
