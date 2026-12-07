@@ -16,20 +16,28 @@ function checkRouteHelpers(routes) {
   const cases = [
     ["allcallall://rooms/42", "https://desktop.example.com/app/meetings/42"],
     ["allcallall://rooms/42?utm=test", "https://desktop.example.com/app/meetings/42"],
+    ["allcallall://meetings/42", "https://desktop.example.com/app/meetings/42"],
     ["allcallall://conversations/99", "https://desktop.example.com/app/conversations/99"],
     ["allcallall://meetings", "https://desktop.example.com/app/meetings"],
     ["/conversations/7", "https://desktop.example.com/app/conversations/7"],
     ["/rooms/7", "https://desktop.example.com/app/meetings/7"],
     ["https://desktop.example.com/app/meetings/5", "https://desktop.example.com/app/meetings/5"],
+    ["https://desktop.example.com/app-evil/meetings/5", null],
+    ["https://desktop.example.com/app/../other/meetings/5", null],
+    ["allcallall://rooms/../../admin", null],
+    ["allcallall://meetings/room/extra", null],
     ["https://evil.example.com/app/meetings/5", null],
     ["allcallall://settings", null],
   ];
 
   for (const [target, expected] of cases) {
-    assert.strictEqual(helpers.normalizeRouteTarget(target), expected);
+    assert.strictEqual(helpers.normalizeRouteTarget(target), expected, `target=${target}`);
   }
 
   assert.strictEqual(helpers.isInternalWebURL("https://desktop.example.com/app/meetings/5"), true);
+  assert.strictEqual(helpers.isInternalWebURL("https://desktop.example.com/app"), true);
+  assert.strictEqual(helpers.isInternalWebURL("https://desktop.example.com/app-evil"), false);
+  assert.strictEqual(helpers.isInternalWebURL("https://desktop.example.com/app/../other"), false);
   assert.strictEqual(helpers.isInternalWebURL("https://desktop.example.com/other/meetings/5"), false);
 
   return cases.map(([target]) => helpers.normalizeRouteTarget(target));

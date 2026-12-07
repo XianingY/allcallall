@@ -39,14 +39,14 @@ const envWs = readEnv(process.env.EXPO_PUBLIC_API_WS);
 const forceTls = readEnv(process.env.EXPO_PUBLIC_FORCE_TLS) === "1";
 const e2eeMode = readEnv(process.env.EXPO_PUBLIC_E2EE_MODE)?.toLowerCase();
 
-// 明文通道仅在 allowInsecure 时开启；显式 EXPO_PUBLIC_FORCE_TLS=1 仍强制升级到
-// https/wss（兼容历史用法）。
-const httpBase = forceTls
-  ? normalizeTls(envHttp ?? (allowInsecure ? `http://${DEFAULT_HOST}` : `https://${DEFAULT_HOST}`), "http")
-  : envHttp ?? (allowInsecure ? `http://${DEFAULT_HOST}` : `https://${DEFAULT_HOST}`);
-const wsBase = forceTls
-  ? normalizeTls(envWs ?? (allowInsecure ? `ws://${DEFAULT_HOST}` : `wss://${DEFAULT_HOST}`), "ws")
-  : envWs ?? (allowInsecure ? `ws://${DEFAULT_HOST}` : `wss://${DEFAULT_HOST}`);
+// 明文通道仅在 allowInsecure 时开启；非 allowInsecure（生产构建）或显式
+// EXPO_PUBLIC_FORCE_TLS=1 时，无论是否配置了 EXPO_PUBLIC_API_HTTP/WS，一律
+// 强制升级到 https/wss。
+const requireTls = !allowInsecure || forceTls;
+const rawHttpBase = envHttp ?? (allowInsecure ? `http://${DEFAULT_HOST}` : `https://${DEFAULT_HOST}`);
+const rawWsBase = envWs ?? (allowInsecure ? `ws://${DEFAULT_HOST}` : `wss://${DEFAULT_HOST}`);
+const httpBase = requireTls ? normalizeTls(rawHttpBase, "http") : rawHttpBase;
+const wsBase = requireTls ? normalizeTls(rawWsBase, "ws") : rawWsBase;
 
 // 导出的配置
 // Exported configuration

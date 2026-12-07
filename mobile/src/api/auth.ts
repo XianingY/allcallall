@@ -1,6 +1,6 @@
 import type { components } from "@allcallall/api-types";
 
-import { createApiClient } from "./client";
+import { createApiClient, createUnauthenticatedApiClient } from "./client";
 
 type APISchemas = components["schemas"];
 
@@ -19,13 +19,13 @@ export type RefreshSessionRecord = Omit<
 };
 
 export const register = async (payload: RegisterPayload) => {
-  const api = createApiClient();
+  const api = createUnauthenticatedApiClient();
   const response = await api.post<AuthResponse>("/auth/register", payload, { withCredentials: true });
   return response.data;
 };
 
 export const login = async (email: string, password: string) => {
-  const api = createApiClient();
+  const api = createUnauthenticatedApiClient();
   const response = await api.post<AuthResponse>("/auth/login", {
     email,
     password
@@ -36,13 +36,13 @@ export const login = async (email: string, password: string) => {
 };
 
 export const refreshSession = async () => {
-  const api = createApiClient();
+  const api = createUnauthenticatedApiClient();
   const response = await api.post<AuthResponse>("/auth/refresh", undefined, { withCredentials: true });
   return response.data;
 };
 
 export const logoutSession = async () => {
-  const api = createApiClient();
+  const api = createUnauthenticatedApiClient();
   await api.post("/auth/logout", undefined, { withCredentials: true });
 };
 

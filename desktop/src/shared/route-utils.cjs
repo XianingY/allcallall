@@ -1,10 +1,14 @@
+const SAFE_ROUTE_ID = /^[A-Za-z0-9_-]{1,128}$/;
+
 function normalizeBaseURL(value) {
   return String(value || "http://localhost:5173").replace(/\/+$/, "");
 }
 
 function createRouteHelpers(baseURL) {
   const webAppURL = normalizeBaseURL(baseURL);
-  const webAppOrigin = new URL(webAppURL).origin;
+  const parsedBase = new URL(webAppURL);
+  const webAppOrigin = parsedBase.origin;
+  const basePath = parsedBase.pathname.replace(/\/+$/, "") || "/";
 
   function routeURL(route) {
     const normalizedRoute = route.startsWith("/") ? route : `/${route}`;
@@ -14,10 +18,24 @@ function createRouteHelpers(baseURL) {
   function isInternalWebURL(target) {
     try {
       const parsed = new URL(target);
-      return parsed.origin === webAppOrigin && target.startsWith(webAppURL);
+      if (parsed.origin !== webAppOrigin) {
+        return false;
+      }
+      if (basePath === "/") {
+        return true;
+      }
+      return parsed.pathname === basePath || parsed.pathname.startsWith(`${basePath}/`);
     } catch {
       return false;
     }
+  }
+
+  function extractSafeId(rawTail) {
+    const segment = rawTail.split(/[?#]/)[0];
+    if (!SAFE_ROUTE_ID.test(segment)) {
+      return null;
+    }
+    return encodeURIComponent(segment);
   }
 
   function normalizeRouteTarget(target) {
@@ -25,22 +43,37 @@ function createRouteHelpers(baseURL) {
       return null;
     }
     if (target.startsWith("allcallall://rooms/")) {
-      return routeURL(`/meetings/${target.replace("allcallall://rooms/", "").split(/[?#]/)[0]}`);
+      const id = extractSafeId(target.slice("allcallall://rooms/".length));
+      return id ? routeURL(`/meetings/${id}`) : null;
+    }
+    if (target.startsWith("allcallall://meetings/")) {
+      const id = extractSafeId(target.slice("allcallall://meetings/".length));
+      return id ? routeURL(`/meetings/${id}`) : null;
     }
     if (target.startsWith("allcallall://conversations/")) {
-      return routeURL(`/conversations/${target.replace("allcallall://conversations/", "").split(/[?#]/)[0]}`);
+      const id = extractSafeId(target.slice("allcallall://conversations/".length));
+      return id ? routeURL(`/conversations/${id}`) : null;
     }
     if (target === "allcallall://meetings" || target.startsWith("allcallall://meetings?")) {
       return routeURL("/meetings");
     }
     if (target.startsWith("/rooms/")) {
-      return routeURL(target.replace(/^\/rooms\//, "/meetings/"));
+      const id = extractSafeId(target.slice("/rooms/".length));
+      return id ? routeURL(`/meetings/${id}`) : null;
     }
-    if (target.startsWith("/meetings/") || target.startsWith("/conversations/") || target === "/meetings") {
-      return routeURL(target);
+    if (target.startsWith("/meetings/")) {
+      const id = extractSafeId(target.slice("/meetings/".length));
+      return id ? routeURL(`/meetings/${id}`) : null;
+    }
+    if (target.startsWith("/conversations/")) {
+      const id = extractSafeId(target.slice("/conversations/".length));
+      return id ? routeURL(`/conversations/${id}`) : null;
+    }
+    if (target === "/meetings") {
+      return routeURL("/meetings");
     }
     if (isInternalWebURL(target)) {
-      return target;
+      return new URL(target).toString();
     }
     return null;
   }

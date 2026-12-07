@@ -25,16 +25,39 @@ let handlers = {
   check: null,
 };
 
-const noopWebRequest = { onHeadersReceived() {} };
+let appReady = false;
+let cspRegistered = false;
+const noopWebRequest = {
+  onHeadersReceived() {
+    cspRegistered = true;
+  },
+};
+
+const defaultSessionStub = {
+  webRequest: noopWebRequest,
+  on() {},
+  setPermissionRequestHandler(fn) {
+    handlers.request = fn;
+  },
+  setPermissionCheckHandler(fn) {
+    handlers.check = fn;
+  },
+};
 
 const electronStub = {
   app: {
     isPackaged: false,
     requestSingleInstanceLock: () => true,
     on() {},
-    // Run the whenReady callback synchronously: installPermissionHandlers lives
-    // in there, and a deferred then() would leave the handlers uncaptured.
-    whenReady: () => ({ then: (fn) => fn() }),
+    // Run the whenReady callback synchronously after marking appReady=true,
+    // mimicking Electron's guarantee that session.defaultSession is only valid
+    // after app.whenReady().
+    whenReady: () => ({
+      then: (fn) => {
+        appReady = true;
+        fn();
+      },
+    }),
     setAppUserModelId() {},
     setAsDefaultProtocolClient() {},
     quit() {},
@@ -45,10 +68,11 @@ const electronStub = {
         webContents: {
           on() {},
           setWindowOpenHandler() {},
-          session: { on() {} },
+          session: defaultSessionStub,
           getURL: () => "https://desktop.example.com/meetings",
         },
         on() {},
+        isDestroyed: () => false,
         loadURL: () => Promise.resolve(),
         isMinimized: () => false,
       };
@@ -61,14 +85,11 @@ const electronStub = {
     return { show() {} };
   },
   session: {
-    defaultSession: {
-      webRequest: noopWebRequest,
-      setPermissionRequestHandler(fn) {
-        handlers.request = fn;
-      },
-      setPermissionCheckHandler(fn) {
-        handlers.check = fn;
-      },
+    get defaultSession() {
+      if (!appReady) {
+        throw new Error("session module can only be used after the ready event is emitted");
+      }
+      return defaultSessionStub;
     },
   },
   shell: { openExternal() {}, openPath() {} },
@@ -83,6 +104,8 @@ Module._load = function patchedLoad(request, parent, isMain) {
 };
 
 function loadHandlers(entrypoint) {
+  appReady = false;
+  cspRegistered = false;
   handlers = { request: null, check: null };
   for (const modulePath of ["../main.cjs", "../src/main/index.cjs"]) {
     try {
@@ -92,6 +115,7 @@ function loadHandlers(entrypoint) {
     }
   }
   require(entrypoint);
+  assert.ok(cspRegistered, `CSP onHeadersReceived was never registered after whenReady by ${entrypoint}`);
   assert.ok(handlers.request, `setPermissionRequestHandler was never registered by ${entrypoint}`);
   assert.ok(handlers.check, `setPermissionCheckHandler was never registered by ${entrypoint}`);
   return { ...handlers };

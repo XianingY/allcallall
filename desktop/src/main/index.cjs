@@ -59,14 +59,59 @@ const DESKTOP_CSP = [
   "frame-ancestors 'none'",
 ].join("; ");
 
-session.defaultSession.webRequest.onHeadersReceived((details, callback) => {
-  callback({
-    responseHeaders: {
-      ...details.responseHeaders,
-      "Content-Security-Policy": [DESKTOP_CSP],
-    },
+function sanitizeDownloadFilename(rawName) {
+  const base = path.basename(String(rawName || "")).replace(/[\x00-\x1f\x7f<>:"/\\|?*]+/g, "_").trim();
+  if (!base || base === "." || base === "..") {
+    return `download-${Date.now()}`;
+  }
+  return base;
+}
+
+function uniqueDownloadPath(dir, filename) {
+  const ext = path.extname(filename);
+  const stem = ext ? filename.slice(0, -ext.length) : filename;
+  let candidate = path.join(dir, filename);
+  let counter = 1;
+  while (fs.existsSync(candidate)) {
+    candidate = path.join(dir, `${stem}-${counter}${ext}`);
+    counter += 1;
+  }
+  return candidate;
+}
+
+function installSessionHandlers() {
+  const defaultSess = session.defaultSession;
+
+  defaultSess.webRequest.onHeadersReceived((details, callback) => {
+    if (details.resourceType && details.resourceType !== "mainFrame" && details.resourceType !== "subFrame") {
+      callback({ responseHeaders: details.responseHeaders });
+      return;
+    }
+    const headers = {};
+    for (const [key, value] of Object.entries(details.responseHeaders || {})) {
+      if (key.toLowerCase() !== "content-security-policy") {
+        headers[key] = value;
+      }
+    }
+    headers["Content-Security-Policy"] = [DESKTOP_CSP];
+    callback({ responseHeaders: headers });
   });
-});
+
+  defaultSess.on("will-download", (_event, item) => {
+    ensureDownloadsDir();
+    const safeName = sanitizeDownloadFilename(item.getFilename());
+    const downloadPath = uniqueDownloadPath(DOWNLOADS_DIR, safeName);
+    item.setSavePath(downloadPath);
+    item.once("done", (_doneEvent, state) => {
+      if (state === "completed") {
+        new Notification({
+          title: "AllCallAll",
+          body: `下载完成：${safeName}`,
+        }).show();
+      }
+    });
+  });
+}
 
 const DOWNLOADS_DIR = process.env.ALLCALLALL_DOWNLOAD_DIR || path.join(os.homedir(), "Downloads", "AllCallAll");
 const ALLOWED_EXTERNAL_PROTOCOLS = new Set(["http:", "https:", "mailto:"]);
@@ -162,6 +207,7 @@ function createWindow() {
       preload: path.join(__dirname, "../preload/index.cjs"),
       contextIsolation: true,
       nodeIntegration: false,
+      sandbox: true,
     },
   });
 
@@ -171,7 +217,11 @@ function createWindow() {
   // the user, because a white window with no explanation is unrecoverable
   // from the user's side.
   let loadAttempt = 0;
+  let retryTimer = null;
   const loadApp = () => {
+    if (!mainWindow || mainWindow.isDestroyed()) {
+      return;
+    }
     loadAttempt += 1;
     mainWindow.loadURL(routeURL("/meetings")).catch((error) => {
       console.error("[AllCallAll] loadURL failed:", error);
@@ -190,7 +240,10 @@ function createWindow() {
     if (loadAttempt <= 3) {
       const delay = loadAttempt * 1000;
       console.warn(`[AllCallAll] load failed (${errorDescription}); retrying in ${delay}ms`);
-      setTimeout(loadApp, delay);
+      retryTimer = setTimeout(loadApp, delay);
+      return;
+    }
+    if (!mainWindow || mainWindow.isDestroyed()) {
       return;
     }
     dialog
@@ -221,7 +274,7 @@ function createWindow() {
     return { action: "deny" };
   });
 
-  mainWindow.webContents.on("will-navigate", (event, url) => {
+  const guardNavigation = (event, url) => {
     if (isInternalWebURL(url)) {
       return;
     }
@@ -229,23 +282,18 @@ function createWindow() {
     if (!openRouteTarget(url)) {
       openExternalURL(url);
     }
-  });
-
-  mainWindow.webContents.session.on("will-download", (_event, item) => {
-    ensureDownloadsDir();
-    const downloadPath = path.join(DOWNLOADS_DIR, path.basename(item.getFilename()));
-    item.setSavePath(downloadPath);
-    item.once("done", (_doneEvent, state) => {
-      if (state === "completed") {
-        new Notification({
-          title: "AllCallAll",
-          body: `下载完成：${item.getFilename()}`,
-        }).show();
-      }
-    });
+  };
+  mainWindow.webContents.on("will-navigate", guardNavigation);
+  mainWindow.webContents.on("will-redirect", guardNavigation);
+  mainWindow.webContents.on("will-attach-webview", (event) => {
+    event.preventDefault();
   });
 
   mainWindow.on("closed", () => {
+    if (retryTimer) {
+      clearTimeout(retryTimer);
+      retryTimer = null;
+    }
     mainWindow = null;
   });
 }
@@ -289,7 +337,12 @@ function buildMenu() {
     },
     {
       label: "Window",
-      submenu: [{ role: "reload" }, { role: "toggledevtools" }, { role: "minimize" }, { role: "close" }],
+      submenu: [
+        { role: "reload" },
+        ...(!app.isPackaged ? [{ role: "toggledevtools" }] : []),
+        { role: "minimize" },
+        { role: "close" },
+      ],
     },
   ];
   Menu.setApplicationMenu(Menu.buildFromTemplate(template));
@@ -312,11 +365,14 @@ if (!gotSingleInstanceLock) {
 app.whenReady().then(() => {
   app.setAppUserModelId("com.allcallall.desktop");
   app.setAsDefaultProtocolClient("allcallall");
+  installSessionHandlers();
   installPermissionHandlers();
   buildMenu();
   createWindow();
-  if (pendingRouteTarget) {
-    openRouteTarget(pendingRouteTarget);
+  const coldStartTarget = process.argv.slice(1).find((value) => value.startsWith("allcallall://"));
+  const initialTarget = pendingRouteTarget || coldStartTarget;
+  if (initialTarget) {
+    openRouteTarget(initialTarget);
     pendingRouteTarget = null;
   }
 
