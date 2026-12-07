@@ -90,8 +90,10 @@ func TestTranslationWSHandlerLifecycle(t *testing.T) {
 	dispatcher := newTestSubtitleDispatcher()
 	handler := NewTranslationWSHandlerWithDispatcher(zerolog.Nop(), svc, dispatcher, nil)
 
+	handlerDone := make(chan struct{})
 	router := gin.New()
 	router.GET("/ws", func(c *gin.Context) {
+		defer close(handlerDone)
 		auth.SetClaimsToContext(c, &auth.Claims{Email: "alice@example.com"})
 		handler.Handle(c)
 	})
@@ -169,5 +171,13 @@ func TestTranslationWSHandlerLifecycle(t *testing.T) {
 
 	if err := conn.WriteJSON(map[string]any{"type": "translation.stop"}); err != nil {
 		t.Fatalf("send stop failed: %v", err)
+	}
+	if err := conn.Close(); err != nil {
+		t.Fatalf("close client websocket failed: %v", err)
+	}
+	select {
+	case <-handlerDone:
+	case <-time.After(2 * time.Second):
+		t.Fatal("TranslationWSHandler.Handle deadlocked after client disconnect")
 	}
 }

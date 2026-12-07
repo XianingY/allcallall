@@ -6,8 +6,8 @@ server:
   idle_timeout_seconds: 60
 
 database:
-  # 使用环境变量
-  dsn: "allcallall:${MYSQL_PASSWORD}@tcp(mysql:3306)/allcallall_db?parseTime=true&charset=utf8mb4&loc=Local"
+  # 使用环境变量；在仅注入完整 DB_DSN 的 Kubernetes/Helm 环境中可省略 MYSQL_PASSWORD。
+  dsn: "allcallall:${MYSQL_PASSWORD:-}@tcp(mysql:3306)/allcallall_db?parseTime=true&charset=utf8mb4&loc=Local"
   max_open_conns: 50
   max_idle_conns: 10
   conn_max_lifetime: 30m
@@ -23,12 +23,12 @@ redis:
   db: 0
 
 mail:
-  host: "smtp.qq.com"
+  host: "${MAIL_HOST:-smtp.qq.com}"
   port: 587
-  username: "1569297330@qq.com"  # QQ邮箱SMTP登录必须使用完整邮箱地址
+  username: "${MAIL_USERNAME:-}"
   # 邮件功能未启用时可缺省。
   password: "${MAIL_PASSWORD:-}"
-  from: "1569297330@qq.com"
+  from: "${MAIL_FROM:-}"
   from_name: "AllCallAll"
   max_retries: 3
   retry_delay_seconds: 5

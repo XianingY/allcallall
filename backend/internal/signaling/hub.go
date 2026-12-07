@@ -1,6 +1,7 @@
 package signaling
 
 import (
+	"context"
 	"encoding/json"
 	"github.com/allcallall/backend/internal/collaboration"
 	"github.com/allcallall/backend/internal/commerce"
@@ -78,6 +79,10 @@ const (
 	// pingPeriod is slightly below pongWait so a live client always answers
 	// before the read deadline trips.
 	pingPeriod = 45 * time.Second
+	// writeWait bounds every outbound signaling write and server ping.
+	writeWait = 5 * time.Second
+	// maxSignalingMessageBytes caps inbound WebSocket frame sizes to prevent OOM DoS.
+	maxSignalingMessageBytes = 256 * 1024
 )
 
 const (
@@ -86,9 +91,26 @@ const (
 )
 
 type client struct {
-	email string
-	conn  *websocket.Conn
-	send  chan []byte
+	email     string
+	conn      *websocket.Conn
+	send      chan []byte
+	done      chan struct{}
+	cancel    context.CancelFunc
+	closeOnce sync.Once
+}
+
+func (c *client) closeSignal() {
+	c.closeOnce.Do(func() {
+		if c.done != nil {
+			close(c.done)
+		}
+		if c.cancel != nil {
+			c.cancel()
+		}
+		if c.conn != nil {
+			_ = c.conn.Close()
+		}
+	})
 }
 
 type redisEnvelope struct {

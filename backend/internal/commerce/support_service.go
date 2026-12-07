@@ -313,7 +313,7 @@ func (s *SupportService) GetSupportCall(ctx context.Context, callID string) (*Su
 	var tasks []models.FollowUpTask
 	if err := s.repo.RunInTransaction(ctx, func(tx *gorm.DB) error {
 		var taskErr error
-		tasks, taskErr = s.repo.GetFollowUpTasksByCalls(ctx, []string{strings.TrimSpace(callID)}, 0, nil)
+		tasks, taskErr = s.repo.WithTx(tx).GetFollowUpTasksByCalls(ctx, []string{strings.TrimSpace(callID)}, 0, nil)
 		return taskErr
 	}); err != nil {
 		return nil, err

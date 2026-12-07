@@ -186,11 +186,12 @@ func (s *Service) SetSourceGroupCanonical(ctx context.Context, organizationID, u
 	}
 	now := time.Now().UTC()
 	return s.repo.Run(ctx, func(tx *gorm.DB) error {
-		source, err := s.repo.GetSourceInGroup(ctx, sourceID, organizationID, groupID)
+		txRepo := s.repo.WithTx(tx)
+		source, err := txRepo.GetSourceInGroup(ctx, sourceID, organizationID, groupID)
 		if err != nil {
 			return err
 		}
-		if err := s.repo.UpdateSourceGroupFields(ctx, groupID, organizationID, map[string]any{
+		if err := txRepo.UpdateSourceGroupFields(ctx, groupID, organizationID, map[string]any{
 			"canonical_source_id": sourceID,
 			"title":               source.Title,
 			"authority_score":     source.AuthorityScore,
@@ -199,7 +200,7 @@ func (s *Service) SetSourceGroupCanonical(ctx context.Context, organizationID, u
 		}); err != nil {
 			return err
 		}
-		return s.repo.UpdateSourceByOrgAndGroup(ctx, organizationID, groupID, map[string]any{
+		return txRepo.UpdateSourceByOrgAndGroup(ctx, organizationID, groupID, map[string]any{
 			"canonical_source_id": sourceID,
 			"updated_at":          now,
 		})
@@ -240,12 +241,13 @@ func (s *Service) ReingestSource(ctx context.Context, organizationID, userID, so
 	}
 	now := time.Now().UTC()
 	return s.repo.Run(ctx, func(tx *gorm.DB) error {
+		txRepo := s.repo.WithTx(tx)
 		if source.Kind != models.RAGSourceKindURL {
-			active, err := s.repo.GetActiveVersionBySource(ctx, source.ID)
+			active, err := txRepo.GetActiveVersionBySource(ctx, source.ID)
 			if err != nil {
 				return err
 			}
-			nextVersion, err := s.repo.NextVersionNumberTx(ctx, tx, source.ID)
+			nextVersion, err := txRepo.NextVersionNumberTx(ctx, tx, source.ID)
 			if err != nil {
 				return err
 			}
@@ -265,7 +267,7 @@ func (s *Service) ReingestSource(ctx context.Context, organizationID, userID, so
 				return err
 			}
 		}
-		if err := s.repo.UpdateSourceFields(ctx, source.ID, map[string]any{
+		if err := txRepo.UpdateSourceFields(ctx, source.ID, map[string]any{
 			"status":     models.RAGSourceStatusPending,
 			"last_error": "",
 			"updated_at": now,

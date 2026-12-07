@@ -55,7 +55,7 @@ func main() {
 		audioFile  = flag.String("audio-file", "", "optional wav file for real speech smoke")
 		duration   = flag.Int("duration-sec", 600, "streaming duration in seconds")
 		chunkMS    = flag.Int("chunk-ms", 400, "chunk size in milliseconds")
-		reportPath = flag.String("report", "/Users/byzantium/github/allcallall/backend/tmp/translation_smoke_report.json", "output report json path")
+		reportPath = flag.String("report", "./tmp/translation_smoke_report.json", "output report json path")
 	)
 	flag.Parse()
 

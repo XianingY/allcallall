@@ -189,35 +189,36 @@ func (s *Service) DeleteAccount(ctx context.Context, userID uint64) (*models.Del
 	}
 
 	err := s.repo.RunInTransaction(ctx, func(tx *gorm.DB) error {
+		txRepo := s.repo.WithTx(tx)
 		var err error
-		if audit.ContactsDeleted, err = s.repo.DeleteContactsByUser(ctx, userID); err != nil {
+		if audit.ContactsDeleted, err = txRepo.DeleteContactsByUser(ctx, userID); err != nil {
 			return err
 		}
-		if audit.CallsDeleted, err = s.repo.DeleteCallsByUser(ctx, userID); err != nil {
+		if audit.CallsDeleted, err = txRepo.DeleteCallsByUser(ctx, userID); err != nil {
 			return err
 		}
-		if audit.BlocksDeleted, err = s.repo.DeleteBlocksByUser(ctx, userID); err != nil {
+		if audit.BlocksDeleted, err = txRepo.DeleteBlocksByUser(ctx, userID); err != nil {
 			return err
 		}
-		if audit.ReportsDeleted, err = s.repo.DeleteAbuseReportsByUser(ctx, userID); err != nil {
+		if audit.ReportsDeleted, err = txRepo.DeleteAbuseReportsByUser(ctx, userID); err != nil {
 			return err
 		}
-		if audit.LegalRecordsDeleted, err = s.repo.DeleteLegalAcceptancesByUser(ctx, userID); err != nil {
+		if audit.LegalRecordsDeleted, err = txRepo.DeleteLegalAcceptancesByUser(ctx, userID); err != nil {
 			return err
 		}
-		if audit.UsageRowsDeleted, err = s.repo.DeleteUsageLedgersByUser(ctx, userID); err != nil {
+		if audit.UsageRowsDeleted, err = txRepo.DeleteUsageLedgersByUser(ctx, userID); err != nil {
 			return err
 		}
-		usageSlicesDeleted, err := s.repo.DeleteTranslationUsageSlicesByUser(ctx, userID)
+		usageSlicesDeleted, err := txRepo.DeleteTranslationUsageSlicesByUser(ctx, userID)
 		if err != nil {
 			return err
 		}
 		audit.UsageRowsDeleted += usageSlicesDeleted
-		if audit.EntitlementsDeleted, err = s.repo.DeleteEntitlementsByUser(ctx, userID); err != nil {
+		if audit.EntitlementsDeleted, err = txRepo.DeleteEntitlementsByUser(ctx, userID); err != nil {
 			return err
 		}
 
-		if _, err = s.repo.DeleteEmailVerificationCodesByUserEmail(ctx, userID); err != nil {
+		if _, err = txRepo.DeleteEmailVerificationCodesByUserEmail(ctx, userID); err != nil {
 			return err
 		}
 
@@ -230,10 +231,10 @@ func (s *Service) DeleteAccount(ctx context.Context, userID uint64) (*models.Del
 			"deleted_at":    audit.DeletedAt,
 			"updated_at":    audit.DeletedAt,
 		}
-		if err := s.repo.UpdateUser(ctx, userID, updates); err != nil {
+		if err := txRepo.UpdateUser(ctx, userID, updates); err != nil {
 			return err
 		}
-		return s.repo.CreateDeletionAudit(ctx, audit)
+		return txRepo.CreateDeletionAudit(ctx, audit)
 	})
 
 	if err != nil {

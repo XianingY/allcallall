@@ -26,7 +26,8 @@ func (s *Service) DecideDuplicateCandidate(ctx context.Context, organizationID, 
 	}
 	now := time.Now().UTC()
 	return s.repo.Run(ctx, func(tx *gorm.DB) error {
-		duplicate, err := s.repo.GetDuplicateCandidate(ctx, duplicateID, organizationID)
+		txRepo := s.repo.WithTx(tx)
+		duplicate, err := txRepo.GetDuplicateCandidate(ctx, duplicateID, organizationID)
 		if err != nil {
 			return err
 		}
@@ -41,9 +42,9 @@ func (s *Service) DecideDuplicateCandidate(ctx context.Context, organizationID, 
 		} else {
 			sourceUpdates["dedupe_status"] = models.RAGSourceDedupeStatusUnique
 		}
-		if err := s.repo.UpdateDuplicateCandidateStatus(ctx, duplicate.ID, status, decision, userID, now); err != nil {
+		if err := txRepo.UpdateDuplicateCandidateStatus(ctx, duplicate.ID, status, decision, userID, now); err != nil {
 			return err
 		}
-		return s.repo.UpdateSourceFields(ctx, duplicate.SourceID, sourceUpdates)
+		return txRepo.UpdateSourceFields(ctx, duplicate.SourceID, sourceUpdates)
 	})
 }

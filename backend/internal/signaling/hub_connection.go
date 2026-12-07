@@ -14,14 +14,18 @@ import (
 // HandleConnection 处理单个连接
 // HandleConnection attaches websocket connection to the hub.
 func (h *Hub) HandleConnection(ctx context.Context, email string, conn *websocket.Conn) {
-	cl := &client{
-		email: email,
-		conn:  conn,
-		send:  make(chan []byte, 16),
-	}
-
 	ctx, cancel := context.WithCancel(ctx)
+	cl := &client{
+		email:  email,
+		conn:   conn,
+		send:   make(chan []byte, 16),
+		done:   make(chan struct{}),
+		cancel: cancel,
+	}
 	defer cancel()
+
+	// Bound inbound WebSocket frames to prevent memory exhaustion.
+	cl.conn.SetReadLimit(maxSignalingMessageBytes)
 
 	// Detect dead/half-open connections: require a pong (or any inbound frame)
 	// within pongWait, and refresh that deadline whenever a pong arrives.
@@ -58,7 +62,6 @@ func (h *Hub) HandleConnection(ctx context.Context, email string, conn *websocke
 	defer h.removeClient(cl)
 
 	go h.writeLoop(ctx, cl)
-	go h.pingTicker(ctx, cl)
 
 	// Redis channel for cross-instance delivery.
 	sub := h.redis.Subscribe(ctx, h.channelName(email))
@@ -133,6 +136,7 @@ func (h *Hub) Drain(reason string) int {
 		if err == nil {
 			select {
 			case cl.send <- payload:
+			case <-cl.done:
 			default:
 			}
 		}
@@ -151,24 +155,34 @@ func (h *Hub) Drain(reason string) int {
 
 func (h *Hub) removeClient(cl *client) {
 	h.mu.Lock()
-	defer h.mu.Unlock()
+	removed := false
 	if conns, ok := h.clients[cl.email]; ok {
-		delete(conns, cl)
-		if len(conns) == 0 {
-			delete(h.clients, cl.email)
+		if _, exists := conns[cl]; exists {
+			delete(conns, cl)
+			removed = true
+			if len(conns) == 0 {
+				delete(h.clients, cl.email)
 
-			// 联动：当用户所有信号连接断开时，清理其 WebRTC 媒体会话
-			// Linkage: Clean up media sessions if no active signaling connections remain
-			if h.mediaEngine != nil {
-				go h.mediaEngine.CloseUserSessions(cl.email)
+				// 联动：当用户所有信号连接断开时，清理其 WebRTC 媒体会话
+				// Linkage: Clean up media sessions if no active signaling connections remain
+				if h.mediaEngine != nil {
+					go h.mediaEngine.CloseUserSessions(cl.email)
+				}
 			}
 		}
 	}
-	close(cl.send)
-	if cl.conn != nil {
-		_ = cl.conn.Close()
+	remaining := h.connectionCountLocked()
+	h.mu.Unlock()
+
+	// Close signal/context/socket idempotently without closing cl.send so
+	// concurrent producers (dispatchLocal, redisForwarder, Drain) can never
+	// panic with send-on-closed-channel.
+	cl.closeSignal()
+
+	if !removed {
+		return
 	}
-	metrics.SignalingConnections.Set(float64(h.connectionCountLocked()))
+	metrics.SignalingConnections.Set(float64(remaining))
 	metrics.SignalingDisconnectsTotal.WithLabelValues("closed").Inc()
 	h.logger.Info().Str("email", cl.email).Msg("client disconnected")
 }
@@ -179,48 +193,49 @@ func (h *Hub) dispatchLocal(target string, payload []byte) {
 	for cl := range h.clients[target] {
 		select {
 		case cl.send <- payload:
+		case <-cl.done:
 		default:
 			h.logger.Warn().Str("email", target).Msg("dropping signaling message due to slow client")
 		}
 	}
 }
 
+// writeLoop is the sole goroutine permitted to write to cl.conn, serializing
+// outbound signaling messages and periodic server pings so gorilla/websocket
+// never observes concurrent writes and every write carries a fresh deadline.
 func (h *Hub) writeLoop(ctx context.Context, cl *client) {
+	ticker := time.NewTicker(pingPeriod)
+	defer ticker.Stop()
+
+	pingPayload, pingErr := json.Marshal(SignalMessage{Type: TypeServerPing, To: cl.email, From: cl.email})
+
+	writeText := func(payload []byte) error {
+		if err := cl.conn.SetWriteDeadline(time.Now().Add(writeWait)); err != nil {
+			return err
+		}
+		return cl.conn.WriteMessage(websocket.TextMessage, payload)
+	}
+
 	for {
 		select {
 		case <-ctx.Done():
+			return
+		case <-cl.done:
 			return
 		case msg, ok := <-cl.send:
 			if !ok {
 				return
 			}
-			if err := cl.conn.WriteMessage(websocket.TextMessage, msg); err != nil {
+			if err := writeText(msg); err != nil {
 				h.logger.Warn().Err(err).Str("email", cl.email).Msg("write message failed")
 				return
 			}
-		}
-	}
-}
-
-// pingTicker periodically prods the client so idle but alive connections keep
-// their read deadline alive, and dead ones are reaped by the deadline.
-func (h *Hub) pingTicker(ctx context.Context, cl *client) {
-	ticker := time.NewTicker(pingPeriod)
-	defer ticker.Stop()
-	ping, err := json.Marshal(SignalMessage{Type: TypeServerPing, To: cl.email, From: cl.email})
-	if err != nil {
-		return
-	}
-	for {
-		select {
-		case <-ctx.Done():
-			return
 		case <-ticker.C:
-			if err := cl.conn.SetWriteDeadline(time.Now().Add(5 * time.Second)); err != nil {
-				h.logger.Warn().Err(err).Str("email", cl.email).Msg("failed to set signaling write deadline")
-				return
+			if pingErr != nil {
+				continue
 			}
-			if err := cl.conn.WriteMessage(websocket.TextMessage, ping); err != nil {
+			if err := writeText(pingPayload); err != nil {
+				h.logger.Warn().Err(err).Str("email", cl.email).Msg("write signaling ping failed")
 				return
 			}
 		}
@@ -232,6 +247,8 @@ func (h *Hub) redisForwarder(ctx context.Context, sub *redis.PubSub, cl *client)
 	for {
 		select {
 		case <-ctx.Done():
+			return
+		case <-cl.done:
 			return
 		case msg, ok := <-ch:
 			if !ok {
@@ -247,6 +264,8 @@ func (h *Hub) redisForwarder(ctx context.Context, sub *redis.PubSub, cl *client)
 			}
 			select {
 			case cl.send <- env.Data:
+			case <-cl.done:
+				return
 			default:
 				h.logger.Warn().Str("email", cl.email).Msg("drop redis message due to slow client")
 			}

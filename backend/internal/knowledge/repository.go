@@ -493,13 +493,15 @@ func (r *Repository) UpsertDuplicateCandidate(ctx context.Context, duplicate *mo
 
 // ---------- EventOutbox ----------
 
-// ListRAGDeadLetters returns failed RAG-related outbox events for an organization.
+// ListRAGDeadLetters returns dead-lettered RAG-related outbox events for an organization.
 // event_outbox has no organization_id column; ownership lives in payload_json, so
 // rows are scoped with the same check RetryDeadLetter applies.
 func (r *Repository) ListRAGDeadLetters(ctx context.Context, organizationID uint64) ([]models.EventOutbox, error) {
 	var rows []models.EventOutbox
 	err := r.db.WithContext(ctx).
-		Where("status = ? AND event IN ?", models.EventOutboxStatusFailed, []string{EventSourceIngestRequested, EventChunkIndexRequested}).
+		Where("status IN ? AND event IN ?",
+			[]string{models.EventOutboxStatusDead, models.EventOutboxStatusFailed},
+			[]string{EventSourceIngestRequested, EventChunkIndexRequested}).
 		Order("updated_at DESC").
 		Limit(100).
 		Find(&rows).Error
@@ -515,11 +517,14 @@ func (r *Repository) ListRAGDeadLetters(ctx context.Context, organizationID uint
 	return scoped, nil
 }
 
-// GetDeadLetterByID returns a failed outbox event by ID.
+// GetDeadLetterByID returns a dead-lettered outbox event by ID.
 func (r *Repository) GetDeadLetterByID(ctx context.Context, eventID uint64) (*models.EventOutbox, error) {
 	var row models.EventOutbox
 	err := r.db.WithContext(ctx).
-		Where("id = ? AND status = ? AND event IN ?", eventID, models.EventOutboxStatusFailed, []string{EventSourceIngestRequested, EventChunkIndexRequested}).
+		Where("id = ? AND status IN ? AND event IN ?",
+			eventID,
+			[]string{models.EventOutboxStatusDead, models.EventOutboxStatusFailed},
+			[]string{EventSourceIngestRequested, EventChunkIndexRequested}).
 		Take(&row).Error
 	if err != nil {
 		return nil, err
@@ -547,6 +552,17 @@ func (r *Repository) ResetDeadLetterToPending(ctx context.Context, eventID uint6
 }
 
 // ---------- Transaction Helpers ----------
+
+// WithTx returns a shallow copy of Repository bound to the given transaction.
+// Every repository call inside Run(ctx, func(tx *gorm.DB) error) MUST go
+// through r.WithTx(tx) so queries share the transaction connection and roll
+// back atomically on error.
+func (r *Repository) WithTx(tx *gorm.DB) *Repository {
+	if tx == nil {
+		return r
+	}
+	return &Repository{db: tx}
+}
 
 // Run executes a function within a database transaction.
 func (r *Repository) Run(ctx context.Context, fn func(tx *gorm.DB) error) error {

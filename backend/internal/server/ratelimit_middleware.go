@@ -11,6 +11,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"github.com/allcallall/backend/internal/auth"
 	"github.com/allcallall/backend/internal/metrics"
 	"github.com/allcallall/backend/internal/ratelimit"
 )
@@ -73,21 +74,22 @@ func GlobalRateLimit(svc *ratelimit.Service) gin.HandlerFunc {
 
 // rateLimitKey identifies the caller for rate limiting.
 //
-// Keying on IP alone is wrong for this product: mobile carriers put thousands
-// of subscribers behind one NAT address, so a per-IP limit punishes innocent
-// users for someone else's traffic - the failure looks like "the app randomly
-// rejects me", which is worse than having no limit at all.
+// Keying on IP alone penalizes users behind carrier NAT, while keying on a raw
+// unverified Authorization header lets any unauthenticated caller bypass limits
+// and spray unbounded Redis keys by sending random Bearer tokens.
 //
-// So the identity token wins when present, and only unauthenticated traffic
-// falls back to IP. The token is hashed rather than used verbatim: it is
-// bearer material, and this string ends up in Redis and in error responses.
-// Hashing also means a caller cannot widen their own bucket by inventing
-// headers, and the same user across devices shares one bucket, which is what
-// the limit is meant to bound.
+// Therefore authenticated routes run this middleware AFTER auth validation and
+// bucket by verified claims (user ID, or hashed email when UserID is unset);
+// unauthenticated routes fall back to client IP.
 func rateLimitKey(c *gin.Context) string {
-	if header := strings.TrimSpace(c.GetHeader("Authorization")); header != "" {
-		sum := sha256.Sum256([]byte(header))
-		return "global:token:" + hex.EncodeToString(sum[:8])
+	if claims, err := auth.GetClaimsFromContext(c); err == nil && claims != nil {
+		if claims.UserID > 0 {
+			return "global:user:" + strconv.FormatUint(claims.UserID, 10)
+		}
+		if email := strings.ToLower(strings.TrimSpace(claims.Email)); email != "" {
+			sum := sha256.Sum256([]byte(email))
+			return "global:user:" + hex.EncodeToString(sum[:8])
+		}
 	}
 	return "global:ip:" + c.ClientIP()
 }
@@ -96,7 +98,8 @@ func rateLimitKey(c *gin.Context) string {
 // that must stay exempt from global rate limiting.
 func isHealthOrMetricsPath(path string) bool {
 	switch path {
-	case "/ping", "/health", "/ready", "/metrics":
+	case "/ping", "/health", "/ready", "/metrics",
+		"/api/v1/health", "/api/v1/ready", "/api/v1/status":
 		return true
 	}
 	// The metrics endpoint is registered under /api/v1, so also exempt any

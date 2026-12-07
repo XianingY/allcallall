@@ -3,9 +3,16 @@ package signaling
 import (
 	"context"
 	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"sync"
 	"testing"
 	"time"
 
+	"github.com/alicebob/miniredis/v2"
+	"github.com/gorilla/websocket"
+	"github.com/redis/go-redis/v9"
 	"github.com/rs/zerolog"
 	"gorm.io/driver/sqlite"
 	"gorm.io/gorm"
@@ -172,5 +179,73 @@ func TestHubBroadcastToTarget(t *testing.T) {
 	case <-client1.send:
 		t.Fatal("message incorrectly sent back to alice")
 	default:
+	}
+}
+
+func TestHubDrainAndConcurrentDispatchDoNotPanic(t *testing.T) {
+	mini := miniredis.RunT(t)
+	rdb := redis.NewClient(&redis.Options{Addr: mini.Addr()})
+	defer rdb.Close()
+
+	hub := NewHub(rdb, zerolog.Nop(), nil)
+	upgrader := websocket.Upgrader{CheckOrigin: func(*http.Request) bool { return true }}
+	connected := make(chan struct{})
+	handlerDone := make(chan struct{})
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		conn, err := upgrader.Upgrade(w, r, nil)
+		if err != nil {
+			return
+		}
+		close(connected)
+		defer close(handlerDone)
+		hub.HandleConnection(r.Context(), "alice@example.com", conn)
+	}))
+	defer srv.Close()
+
+	wsURL := "ws" + strings.TrimPrefix(srv.URL, "http")
+	//nolint:bodyclose // websocket handshake response body is hijacked.
+	conn, _, err := websocket.DefaultDialer.Dial(wsURL, nil)
+	if err != nil {
+		t.Fatalf("dial failed: %v", err)
+	}
+	defer conn.Close()
+
+	<-connected
+	deadline := time.Now().Add(2 * time.Second)
+	for time.Now().Before(deadline) {
+		hub.mu.RLock()
+		n := len(hub.clients["alice@example.com"])
+		hub.mu.RUnlock()
+		if n == 1 {
+			break
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+
+	var wg sync.WaitGroup
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		payload, _ := json.Marshal(SignalMessage{Type: TypeCallInvite, From: "bob@example.com", To: "alice@example.com"})
+		for i := 0; i < 30; i++ {
+			hub.dispatchLocal("alice@example.com", payload)
+		}
+	}()
+
+	drained := hub.Drain("test_shutdown")
+	if drained != 1 {
+		t.Fatalf("expected 1 drained connection, got %d", drained)
+	}
+	// Second Drain must be an idempotent no-op without panicking.
+	if second := hub.Drain("test_shutdown"); second != 0 {
+		t.Fatalf("expected 0 connections on second Drain, got %d", second)
+	}
+	wg.Wait()
+
+	select {
+	case <-handlerDone:
+	case <-time.After(2 * time.Second):
+		t.Fatal("HandleConnection did not exit after Drain")
 	}
 }

@@ -65,13 +65,14 @@ func RegisterRoutes(router *gin.Engine, deps RouteDependencies) {
 	}
 	api := router.Group("/api/v1")
 	api.Use(RequireTLS(deps.RequireTLS))
-	// Coarse limit across the whole authenticated surface, including
-	// /signaling/poll - the mobile fallback when the socket is unavailable -
-	// which previously had no limit at all and could be polled hard enough to
-	// saturate the signaling tier. Deliberately not on probeAPI below: kubelet
-	// probes must never be rate limited.
+	// Public / unauthenticated routes are rate-limited by client IP.
+	// Protected routes mount GlobalRateLimit AFTER AuthMiddleware (see below)
+	// so verified users behind carrier NAT get per-user buckets while bogus
+	// Authorization headers cannot bypass IP limits or spray Redis keys.
+	// Deliberately not on probeAPI below: kubelet probes must never be rate limited.
+	publicAPI := api.Group("")
 	if deps.RateLimit != nil {
-		api.Use(GlobalRateLimit(deps.RateLimit))
+		publicAPI.Use(GlobalRateLimit(deps.RateLimit))
 	}
 	// 探针组：前缀与 api 相同，但不套 RequireTLS。
 	// kubelet 的 liveness/readiness 直连 PodIP 发起探测，不经过 Ingress/TLS 终结，
@@ -89,39 +90,46 @@ func RegisterRoutes(router *gin.Engine, deps RouteDependencies) {
 		deps.Collaboration.RegisterRoomRealtimeRoutes(api, deps.RoomRealtimeAuth)
 	}
 	if deps.SignalingHandler != nil && deps.SignalRealtimeAuth != nil {
-		api.GET("/ws", deps.SignalRealtimeAuth, deps.SignalingHandler.Handle)
+		if deps.RateLimit != nil {
+			api.GET("/ws", deps.SignalRealtimeAuth, GlobalRateLimit(deps.RateLimit), deps.SignalingHandler.Handle)
+		} else {
+			api.GET("/ws", deps.SignalRealtimeAuth, deps.SignalingHandler.Handle)
+		}
 	}
 
-	authGroup := api.Group("/auth")
+	authGroup := publicAPI.Group("/auth")
 	deps.AuthHandler.RegisterRoutes(authGroup)
 
 	// Version check sits on the unauthenticated group: a build that is too old
 	// to complete a normal request still has to be able to ask whether it must
 	// update, and the answer is two version strings, not user data.
 	if deps.AppVersion != nil {
-		deps.AppVersion.RegisterPublicRoutes(api)
+		deps.AppVersion.RegisterPublicRoutes(publicAPI)
 	}
 
 	if deps.Commercial != nil {
-		deps.Commercial.RegisterPublicRoutes(api)
-		deps.Commercial.RegisterInternalRoutes(api)
+		deps.Commercial.RegisterPublicRoutes(publicAPI)
+		deps.Commercial.RegisterInternalRoutes(publicAPI)
 	}
 	if deps.Collaboration != nil {
-		deps.Collaboration.RegisterInternalRoutes(api)
+		deps.Collaboration.RegisterInternalRoutes(publicAPI)
 	}
 	if deps.Agent != nil {
-		deps.Agent.RegisterInternalRoutes(api)
+		deps.Agent.RegisterInternalRoutes(publicAPI)
 	}
 	if deps.Invitations != nil {
-		deps.Invitations.RegisterPublicRoutes(api)
+		deps.Invitations.RegisterPublicRoutes(publicAPI)
 	}
 
-	emailGroup := api.Group("")
+	emailGroup := publicAPI.Group("")
 	deps.EmailHandler.RegisterRoutes(emailGroup)
 
 	protected := api.Group("/")
 	for _, mw := range protectedMiddlewares(deps) {
 		protected.Use(mw)
+	}
+	if deps.RateLimit != nil {
+		protected.Use(GlobalRateLimit(deps.RateLimit))
 	}
 	{
 		protectedAuthGroup := protected.Group("/auth")

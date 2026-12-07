@@ -41,12 +41,13 @@ func (s *Service) ProcessSourceIngest(ctx context.Context, sourceID uint64) erro
 		if err == nil && active.ContentHash == contentHash {
 			now := time.Now().UTC()
 			return s.repo.Run(ctx, func(tx *gorm.DB) error {
+				txRepo := s.repo.WithTx(tx)
 				if version.ID != active.ID {
-					if err := s.repo.MarkVersionSuperseded(ctx, version.ID, now); err != nil {
+					if err := txRepo.MarkVersionSuperseded(ctx, version.ID, now); err != nil {
 						return err
 					}
 				}
-				if err := s.repo.UpdateSourceFields(ctx, source.ID, map[string]any{
+				if err := txRepo.UpdateSourceFields(ctx, source.ID, map[string]any{
 					"status":     models.RAGSourceStatusReady,
 					"last_error": "",
 					"updated_at": now,
@@ -97,13 +98,14 @@ func (s *Service) ProcessSourceIngest(ctx context.Context, sourceID uint64) erro
 	now := time.Now().UTC()
 	var chunkIDs []uint64
 	err = s.repo.Run(ctx, func(tx *gorm.DB) error {
+		txRepo := s.repo.WithTx(tx)
 		if err := s.ensureSourceGroupTx(ctx, tx, source, now); err != nil {
 			return err
 		}
-		if err := s.repo.MarkAllActiveVersionsSuperseded(ctx, source.ID, now); err != nil {
+		if err := txRepo.MarkAllActiveVersionsSuperseded(ctx, source.ID, now); err != nil {
 			return err
 		}
-		if err := s.repo.DeleteChunksByVersion(ctx, version.ID); err != nil {
+		if err := txRepo.DeleteChunksByVersion(ctx, version.ID); err != nil {
 			return err
 		}
 		for _, spec := range chunks {
@@ -122,15 +124,15 @@ func (s *Service) ProcessSourceIngest(ctx context.Context, sourceID uint64) erro
 				CreatedAt:       now,
 				UpdatedAt:       now,
 			}
-			if err := s.repo.CreateChunk(ctx, &chunk); err != nil {
+			if err := txRepo.CreateChunk(ctx, &chunk); err != nil {
 				return err
 			}
 			chunkIDs = append(chunkIDs, chunk.ID)
 		}
-		if err := s.repo.ActivateVersion(ctx, version.ID, contentHash, simHash, rawText, len(chunkIDs), now); err != nil {
+		if err := txRepo.ActivateVersion(ctx, version.ID, contentHash, simHash, rawText, len(chunkIDs), now); err != nil {
 			return err
 		}
-		if err := s.repo.UpdateSourceActiveVersion(ctx, source.ID, version.ID, now); err != nil {
+		if err := txRepo.UpdateSourceActiveVersion(ctx, source.ID, version.ID, now); err != nil {
 			return err
 		}
 		if s.outbox != nil {

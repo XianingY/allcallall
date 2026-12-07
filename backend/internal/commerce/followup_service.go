@@ -94,7 +94,7 @@ func (s *FollowUpService) GetFollowup(ctx context.Context, userID uint64, callID
 	var tasks []models.FollowUpTask
 	if err := s.repo.RunInTransaction(ctx, func(tx *gorm.DB) error {
 		var taskErr error
-		tasks, taskErr = s.repo.GetFollowUpTasksByCalls(ctx, []string{callID}, userID, nil)
+		tasks, taskErr = s.repo.WithTx(tx).GetFollowUpTasksByCalls(ctx, []string{callID}, userID, nil)
 		return taskErr
 	}); err != nil {
 		return nil, err
@@ -136,8 +136,9 @@ func (s *FollowUpService) ListFollowUpTasks(ctx context.Context, userID uint64) 
 	if len(callIDs) > 0 {
 		var calls []models.CallSession
 		if err := s.repo.RunInTransaction(ctx, func(tx *gorm.DB) error {
+			txRepo := s.repo.WithTx(tx)
 			for _, callID := range callIDs {
-				call, callErr := s.repo.GetCallSession(ctx, callID)
+				call, callErr := txRepo.GetCallSession(ctx, callID)
 				if callErr != nil && !errors.Is(callErr, gorm.ErrRecordNotFound) {
 					return callErr
 				}
@@ -434,10 +435,11 @@ func (s *FollowUpService) generateFollowupForUser(ctx context.Context, call mode
 	followup.GeneratedAt = &now
 
 	return s.repo.RunInTransaction(ctx, func(tx *gorm.DB) error {
-		current, txErr := s.repo.GetCallFollowup(ctx, call.CallID, userID)
+		txRepo := s.repo.WithTx(tx)
+		current, txErr := txRepo.GetCallFollowup(ctx, call.CallID, userID)
 		if txErr == nil {
 			followup.ID = current.ID
-			if err := s.repo.UpdateCallFollowup(ctx, current, map[string]any{
+			if err := txRepo.UpdateCallFollowup(ctx, current, map[string]any{
 				"status":            followup.Status,
 				"source":            followup.Source,
 				"summary_cn":        followup.SummaryCN,
@@ -458,7 +460,7 @@ func (s *FollowUpService) generateFollowupForUser(ctx context.Context, call mode
 				return err
 			}
 		} else if errors.Is(txErr, gorm.ErrRecordNotFound) {
-			if err := s.repo.SaveCallFollowup(ctx, &followup); err != nil {
+			if err := txRepo.SaveCallFollowup(ctx, &followup); err != nil {
 				if s.metrics != nil {
 					s.metrics.Inc("followup_generate_fail_total")
 				}
@@ -472,7 +474,7 @@ func (s *FollowUpService) generateFollowupForUser(ctx context.Context, call mode
 		}
 
 		if !wasAnswered || call.Status == models.CallStatusRejected || call.Status == models.CallStatusMissed || call.Status == models.CallStatusFailed {
-			if err := s.ensureDefaultFollowupTask(ctx, call, userID, peerID, models.FollowupTaskTypeCallback, "回拨该联系人", "通话未接通，建议尽快回拨。", time.Now().UTC().Add(2*time.Hour)); err != nil {
+			if err := s.ensureDefaultFollowupTask(ctx, txRepo, call, userID, peerID, models.FollowupTaskTypeCallback, "回拨该联系人", "通话未接通，建议尽快回拨。", time.Now().UTC().Add(2*time.Hour)); err != nil {
 				return err
 			}
 		} else {
@@ -485,7 +487,7 @@ func (s *FollowUpService) generateFollowupForUser(ctx context.Context, call mode
 				title = "安排下一次通话"
 				description = "根据本次通话内容，安排下一次沟通时间。"
 			}
-			if err := s.ensureDefaultFollowupTask(ctx, call, userID, peerID, taskType, title, description, time.Now().UTC().Add(24*time.Hour)); err != nil {
+			if err := s.ensureDefaultFollowupTask(ctx, txRepo, call, userID, peerID, taskType, title, description, time.Now().UTC().Add(24*time.Hour)); err != nil {
 				return err
 			}
 		}
@@ -493,7 +495,7 @@ func (s *FollowUpService) generateFollowupForUser(ctx context.Context, call mode
 			s.metrics.Inc("followup_generate_total")
 		}
 		if len(transcriptSegments) > 0 {
-			if err := s.repo.DeleteTranscriptSegmentsByCallAndUser(ctx, call.CallID, userID); err != nil {
+			if err := txRepo.DeleteTranscriptSegmentsByCallAndUser(ctx, call.CallID, userID); err != nil {
 				return err
 			}
 			if s.metrics != nil {
@@ -504,8 +506,8 @@ func (s *FollowUpService) generateFollowupForUser(ctx context.Context, call mode
 	})
 }
 
-func (s *FollowUpService) ensureDefaultFollowupTask(ctx context.Context, call models.CallSession, userID, peerID uint64, taskType, title, description string, dueAt time.Time) error {
-	_, err := s.repo.GetFollowUpTaskByCallAndType(ctx, call.CallID, userID, taskType)
+func (s *FollowUpService) ensureDefaultFollowupTask(ctx context.Context, txRepo *Repository, call models.CallSession, userID, peerID uint64, taskType, title, description string, dueAt time.Time) error {
+	_, err := txRepo.GetFollowUpTaskByCallAndType(ctx, call.CallID, userID, taskType)
 	if err == nil {
 		return nil
 	}
@@ -523,7 +525,7 @@ func (s *FollowUpService) ensureDefaultFollowupTask(ctx context.Context, call mo
 		DueAt:        &dueAt,
 		ReminderMode: "default",
 	}
-	if err := s.repo.CreateFollowUpTask(ctx, task); err != nil {
+	if err := txRepo.CreateFollowUpTask(ctx, task); err != nil {
 		return err
 	}
 	if s.metrics != nil {

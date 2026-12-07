@@ -103,8 +103,8 @@ func RunServer(ctx context.Context, cfg *config.Config, appLogger zerolog.Logger
 	cache.StartRedisPoolMetrics(rootCtx, redisClient, 15*time.Second)
 
 	rateLimitSvc := ratelimit.NewService(redisClient)
-	// Coarse global per-client rate limit across all non-health endpoints.
-	engine.Use(server.GlobalRateLimit(rateLimitSvc))
+	// RateLimit is wired via server.RegisterRoutes (exempting kubelet probes
+	// and bucketing authenticated requests by verified claims).
 	// 共享同一个 Repository，避免计费与 entitlement 各建一套。
 	commerceRepo := commerce.NewRepository(db)
 	commerceSvc := commerce.NewServiceWithRepository(commerceRepo, counterStore)

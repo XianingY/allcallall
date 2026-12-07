@@ -74,14 +74,15 @@ func (s *CallHistoryService) MarkFollowupSecondCallCompleted(ctx context.Context
 	callID = strings.TrimSpace(callID)
 	windowStart := completedAt.Add(-7 * 24 * time.Hour)
 	return s.repo.RunInTransaction(ctx, func(tx *gorm.DB) error {
-		count, err := s.repo.CountRecentCallsBetweenUsers(ctx, userID, peerUserID, windowStart, callID)
+		txRepo := s.repo.WithTx(tx)
+		count, err := txRepo.CountRecentCallsBetweenUsers(ctx, userID, peerUserID, windowStart, callID)
 		if err != nil {
 			return err
 		}
 		if count == 0 {
 			return nil
 		}
-		return s.repo.UpdateFollowUpTasksByUserPeerType(ctx, userID, peerUserID, models.FollowupTaskTypeCallback, models.FollowupTaskStatusOpen, map[string]any{
+		return txRepo.UpdateFollowUpTasksByUserPeerType(ctx, userID, peerUserID, models.FollowupTaskTypeCallback, models.FollowupTaskStatusOpen, map[string]any{
 			"status":       models.FollowupTaskStatusDone,
 			"completed_at": completedAt.UTC(),
 			"updated_at":   completedAt.UTC(),

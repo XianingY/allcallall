@@ -19,6 +19,9 @@ func newRateLimitEngine(t *testing.T, svc *ratelimit.Service) *gin.Engine {
 	engine.Use(GlobalRateLimit(svc))
 	engine.GET("/api/v1/foo", func(c *gin.Context) { c.Status(http.StatusOK) })
 	engine.GET("/health", func(c *gin.Context) { c.Status(http.StatusOK) })
+	engine.GET("/api/v1/health", func(c *gin.Context) { c.Status(http.StatusOK) })
+	engine.GET("/api/v1/ready", func(c *gin.Context) { c.Status(http.StatusOK) })
+	engine.GET("/api/v1/status", func(c *gin.Context) { c.Status(http.StatusOK) })
 	return engine
 }
 
@@ -67,14 +70,16 @@ func TestGlobalRateLimitExemptsHealth(t *testing.T) {
 	defer client.Close()
 
 	engine := newRateLimitEngine(t, ratelimit.NewService(client))
-	// A large burst against /health must never be throttled (it is exempt).
-	for i := 0; i < 700; i++ {
-		req := httptest.NewRequest(http.MethodGet, "/health", nil)
-		req.RemoteAddr = "192.0.2.30:1234"
-		w := httptest.NewRecorder()
-		engine.ServeHTTP(w, req)
-		if w.Code != http.StatusOK {
-			t.Fatalf("expected /health to stay 200 under burst, got %d on request %d", w.Code, i)
+	// A large burst against health/readiness/status endpoints must never be throttled.
+	for _, path := range []string{"/health", "/api/v1/health", "/api/v1/ready", "/api/v1/status"} {
+		for i := 0; i < 650; i++ {
+			req := httptest.NewRequest(http.MethodGet, path, nil)
+			req.RemoteAddr = "192.0.2.30:1234"
+			w := httptest.NewRecorder()
+			engine.ServeHTTP(w, req)
+			if w.Code != http.StatusOK {
+				t.Fatalf("expected %s to stay 200 under burst, got %d on request %d", path, w.Code, i)
+			}
 		}
 	}
 }

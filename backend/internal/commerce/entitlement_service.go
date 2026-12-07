@@ -162,15 +162,15 @@ func (s *EntitlementService) GetUsage(ctx context.Context, userID uint64) ([]Usa
 	}, nil
 }
 
-func (s *EntitlementService) consumeTranslationSecondsTx(ctx context.Context, userID uint64, deltaSeconds int64, key string) error {
+func (s *EntitlementService) consumeTranslationSecondsTx(ctx context.Context, txRepo *Repository, userID uint64, deltaSeconds int64, key string) error {
 	if deltaSeconds <= 0 {
 		return nil
 	}
 
-	ledger, err := s.repo.GetUsageLedger(ctx, userID, translationUsageFeature, key)
+	ledger, err := txRepo.GetUsageLedger(ctx, userID, translationUsageFeature, key)
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		legacyUnits := int64(0)
-		legacy, legacyErr := s.repo.GetUsageLedger(ctx, userID, "translation_minutes", key)
+		legacy, legacyErr := txRepo.GetUsageLedger(ctx, userID, "translation_minutes", key)
 		if legacyErr == nil {
 			legacyUnits = legacy.Units * 60
 		} else if legacyErr != nil && !errors.Is(legacyErr, gorm.ErrRecordNotFound) {
@@ -182,7 +182,7 @@ func (s *EntitlementService) consumeTranslationSecondsTx(ctx context.Context, us
 			PeriodKey: key,
 			Units:     legacyUnits,
 		}
-		if err := s.repo.FirstOrCreateUsageLedger(ctx, ledger); err != nil {
+		if err := txRepo.FirstOrCreateUsageLedger(ctx, ledger); err != nil {
 			return err
 		}
 	} else if err != nil {
@@ -193,7 +193,7 @@ func (s *EntitlementService) consumeTranslationSecondsTx(ctx context.Context, us
 		return ErrTranslationQuotaExhausted
 	}
 	ledger.Units += deltaSeconds
-	return s.repo.SaveUsageLedger(ctx, ledger)
+	return txRepo.SaveUsageLedger(ctx, ledger)
 }
 
 // ConsumeTranslationMinutes records usage in minutes (converted to seconds).
@@ -217,7 +217,7 @@ func (s *EntitlementService) ConsumeTranslationSeconds(ctx context.Context, user
 
 	key := periodKey(time.Now().UTC())
 	return s.repo.RunInTransaction(ctx, func(tx *gorm.DB) error {
-		return s.consumeTranslationSecondsTx(ctx, userID, deltaSeconds, key)
+		return s.consumeTranslationSecondsTx(ctx, s.repo.WithTx(tx), userID, deltaSeconds, key)
 	})
 }
 
@@ -242,6 +242,7 @@ func (s *EntitlementService) RecordTranslationUsageSlice(ctx context.Context, us
 	charged := false
 
 	err = s.repo.RunInTransaction(ctx, func(tx *gorm.DB) error {
+		txRepo := s.repo.WithTx(tx)
 		slice := &models.TranslationUsageSlice{
 			UserID:           userID,
 			CallID:           callID,
@@ -251,7 +252,7 @@ func (s *EntitlementService) RecordTranslationUsageSlice(ctx context.Context, us
 			Tier:             tier,
 		}
 
-		rowsAffected, createErr := s.repo.FirstOrCreateTranslationUsageSlice(ctx, slice)
+		rowsAffected, createErr := txRepo.FirstOrCreateTranslationUsageSlice(ctx, slice)
 		if createErr != nil {
 			return createErr
 		}
@@ -264,7 +265,7 @@ func (s *EntitlementService) RecordTranslationUsageSlice(ctx context.Context, us
 			return nil
 		}
 
-		return s.consumeTranslationSecondsTx(ctx, userID, translationSliceSeconds, key)
+		return s.consumeTranslationSecondsTx(ctx, txRepo, userID, translationSliceSeconds, key)
 	})
 	if err != nil {
 		return false, err

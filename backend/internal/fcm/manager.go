@@ -34,6 +34,9 @@ type Manager struct {
 // forgotten; APP_ENV alone is checked too because that is how the rest of the
 // project decides (see runtime.AutoMigrateEnabledFromEnv).
 func required() bool {
+	if v := strings.ToLower(strings.TrimSpace(os.Getenv("FCM_DISABLED"))); v == "true" || v == "1" {
+		return false
+	}
 	switch strings.ToLower(strings.TrimSpace(os.Getenv("APP_ENV"))) {
 	case "production", "prod", "beta":
 		return true

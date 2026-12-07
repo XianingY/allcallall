@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -81,8 +82,10 @@ func (h *TranslationWSHandler) Handle(c *gin.Context) {
 		return
 	}
 	defer func() { _ = conn.Close() }()
+	conn.SetReadLimit(1 << 20)
 
 	outbound := make(chan []byte, 64)
+	stopped := make(chan struct{})
 	writerDone := make(chan struct{})
 	go h.writeLoop(conn, outbound, writerDone)
 
@@ -93,6 +96,8 @@ func (h *TranslationWSHandler) Handle(c *gin.Context) {
 			return
 		}
 		select {
+		case <-stopped:
+			return
 		case outbound <- data:
 		default:
 			// 队列拥塞时优先保留最新消息。
@@ -102,6 +107,8 @@ func (h *TranslationWSHandler) Handle(c *gin.Context) {
 			default:
 			}
 			select {
+			case <-stopped:
+				return
 			case outbound <- data:
 			default:
 			}
@@ -110,6 +117,7 @@ func (h *TranslationWSHandler) Handle(c *gin.Context) {
 
 	var currentSession *translation.Session
 	var eventCancel context.CancelFunc
+	var forwardWG sync.WaitGroup
 
 	stopSession := func() {
 		if eventCancel != nil {
@@ -121,8 +129,13 @@ func (h *TranslationWSHandler) Handle(c *gin.Context) {
 			currentSession = nil
 		}
 	}
-	defer stopSession()
-	defer close(outbound)
+	defer func() {
+		stopSession()
+		forwardWG.Wait()
+		close(stopped)
+		close(outbound)
+		<-writerDone
+	}()
 
 	for {
 		_, data, err := conn.ReadMessage()
@@ -165,7 +178,11 @@ func (h *TranslationWSHandler) Handle(c *gin.Context) {
 			currentSession = session
 			evtCtx, cancel := context.WithCancel(context.Background())
 			eventCancel = cancel
-			go h.forwardSessionEvents(evtCtx, claims.Email, currentSession, sendJSON)
+			forwardWG.Add(1)
+			go func(sess *translation.Session, fCtx context.Context) {
+				defer forwardWG.Done()
+				h.forwardSessionEvents(fCtx, claims.Email, sess, sendJSON)
+			}(currentSession, evtCtx)
 
 			sendJSON(map[string]any{
 				"type":       "translation.ack",
@@ -211,8 +228,6 @@ func (h *TranslationWSHandler) Handle(c *gin.Context) {
 			sendJSON(translationErrorMessage("BAD_REQUEST", "unknown message type", false))
 		}
 	}
-
-	<-writerDone
 }
 
 func (h *TranslationWSHandler) writeLoop(conn *websocket.Conn, outbound <-chan []byte, done chan<- struct{}) {
