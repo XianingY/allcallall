@@ -81,6 +81,19 @@ func (s *Service) Create(ctx context.Context, ownerID uint64, in CreateInput) (*
 		maxFailures = 5
 	}
 
+	if in.OrgID != nil {
+		if *in.OrgID == 0 {
+			return nil, apperror.NewInvalidRequest("org_id must be positive")
+		}
+		member, err := s.repo.IsOrganizationMember(ctx, ownerID, *in.OrgID)
+		if err != nil {
+			return nil, apperror.Wrap(err, apperror.ErrCodeInternalServerError, "check organization membership failed", 500)
+		}
+		if !member {
+			return nil, apperror.NewForbidden("not a member of the specified organization")
+		}
+	}
+
 	now := time.Now().UTC()
 	anchor := now
 	nextRun, ok := ComputeNextRun(now, loc, WeekdayMask(in.Weekdays), runTime, interval, anchor)

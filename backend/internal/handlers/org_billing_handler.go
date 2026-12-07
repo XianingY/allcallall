@@ -13,19 +13,19 @@ import (
 
 	"github.com/allcallall/backend/internal/auth"
 	"github.com/allcallall/backend/internal/commerce"
+	"github.com/allcallall/backend/internal/models"
 )
 
 // OrgBillingHandler exposes B2B organization billing endpoints: plan/quota
 // state, multi-dimensional usage analytics and invoices.
 //
 // These endpoints are organization-scoped by nature, so they require the
-// authenticated user to belong to an organization (unlike account-level
-// endpoints, where a user without an organization is still legitimate). The
-// org id is derived from the authenticated principal through ResolveUserOrg,
-// never from a client header.
+// authenticated user to belong to an organization with owner or admin role.
+// The org id and role are derived from the authenticated principal through
+// ResolveUserOrg, never from a client header.
 type OrgBillingHandler struct {
 	logger         zerolog.Logger
-	resolveUserOrg func(ctx context.Context, userID uint64) (uint64, error)
+	resolveUserOrg func(ctx context.Context, userID uint64) (uint64, string, error)
 	billing        *commerce.OrgBillingService
 	usage          *commerce.UsageStatsService
 	invoices       *commerce.InvoiceService
@@ -34,12 +34,12 @@ type OrgBillingHandler struct {
 
 // NewOrgBillingHandler wires the org-scoped billing endpoints.
 //
-// resolveUserOrg maps an authenticated user to their organization; returning
-// (0, nil) means the user has no organization yet. Passing nil disables the
-// org resolution and every route answers 400.
+// resolveUserOrg maps an authenticated user to their organization and role;
+// returning (0, "", nil) means the user has no organization yet. Only
+// organization owners and admins may view billing plans, usage, and invoices.
 func NewOrgBillingHandler(
 	log zerolog.Logger,
-	resolveUserOrg func(ctx context.Context, userID uint64) (uint64, error),
+	resolveUserOrg func(ctx context.Context, userID uint64) (uint64, string, error),
 	billing *commerce.OrgBillingService,
 	usage *commerce.UsageStatsService,
 	invoices *commerce.InvoiceService,
@@ -76,9 +76,13 @@ func (h *OrgBillingHandler) resolveOrg(c *gin.Context) (uint64, bool) {
 	if err != nil || claims == nil || claims.UserID == 0 {
 		return fail()
 	}
-	orgID, err := h.resolveUserOrg(c.Request.Context(), claims.UserID)
+	orgID, role, err := h.resolveUserOrg(c.Request.Context(), claims.UserID)
 	if err != nil || orgID == 0 {
 		return fail()
+	}
+	if role != models.OrganizationRoleOwner && role != models.OrganizationRoleAdmin {
+		JSONErrorWithCode(c, http.StatusForbidden, "ORG_BILLING_FORBIDDEN", "organization admin or owner role required")
+		return 0, false
 	}
 	return orgID, true
 }
@@ -108,7 +112,13 @@ func (h *OrgBillingHandler) handleOrgUsage(c *gin.Context) {
 	}
 	period := c.DefaultQuery("period", time.Now().UTC().Format("2006-01"))
 	feature := c.Query("feature")
-	topN, _ := strconv.Atoi(c.DefaultQuery("top", "10"))
+	topN, err := strconv.Atoi(c.DefaultQuery("top", "10"))
+	if err != nil || topN <= 0 {
+		topN = 10
+	}
+	if topN > 100 {
+		topN = 100
+	}
 
 	features, memberCount, err := h.usage.OrganizationBreakdown(c.Request.Context(), orgID, period)
 	if err != nil {

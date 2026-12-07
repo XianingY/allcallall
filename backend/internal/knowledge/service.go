@@ -18,6 +18,7 @@ import (
 	"mime"
 	"net"
 	"net/http"
+	"net/netip"
 	"regexp"
 	"sort"
 	"strings"
@@ -121,7 +122,10 @@ func NewServiceWithRepository(repo *Repository) *Service {
 		repo:     repo,
 		outbox:   events.NewStore(repo.DB()),
 		reranker: reranker,
-		client:   &http.Client{Timeout: 10 * time.Second},
+		client: &http.Client{
+			Timeout:   10 * time.Second,
+			Transport: newSSRFSafeTransport(nil),
+		},
 	}
 }
 
@@ -237,7 +241,13 @@ func secureRedirectPolicy(next func(*http.Request, []*http.Request) error) func(
 	}
 }
 
-func extractPDFText(data []byte) (string, error) {
+func extractPDFText(data []byte) (text string, err error) {
+	defer func() {
+		if r := recover(); r != nil {
+			text = ""
+			err = fmt.Errorf("pdf extraction failed: %v", r)
+		}
+	}()
 	reader := bytes.NewReader(data)
 	doc, err := pdf.NewReader(reader, int64(len(data)))
 	if err != nil {
@@ -247,9 +257,12 @@ func extractPDFText(data []byte) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	raw, err := io.ReadAll(plain)
+	raw, err := io.ReadAll(io.LimitReader(plain, MaxUploadBytes+1))
 	if err != nil {
 		return "", err
+	}
+	if int64(len(raw)) > MaxUploadBytes {
+		return "", fmt.Errorf("extracted pdf text exceeds %d bytes", MaxUploadBytes)
 	}
 	return string(raw), nil
 }
@@ -459,12 +472,38 @@ func isCJKRune(r rune) bool {
 		(r >= 0xF900 && r <= 0xFAFF)
 }
 
+var blockedSpecialUseNetworks = []netip.Prefix{
+	netip.MustParsePrefix("0.0.0.0/8"),
+	netip.MustParsePrefix("100.64.0.0/10"),
+	netip.MustParsePrefix("192.0.0.0/24"),
+	netip.MustParsePrefix("192.0.2.0/24"),
+	netip.MustParsePrefix("198.18.0.0/15"),
+	netip.MustParsePrefix("198.51.100.0/24"),
+	netip.MustParsePrefix("203.0.113.0/24"),
+	netip.MustParsePrefix("240.0.0.0/4"),
+	netip.MustParsePrefix("64:ff9b:1::/48"),
+	netip.MustParsePrefix("100::/64"),
+	netip.MustParsePrefix("2001::/23"),
+	netip.MustParsePrefix("2001:db8::/32"),
+	netip.MustParsePrefix("3fff::/20"),
+}
+
 func isPrivateIP(ip net.IP) bool {
 	if ip == nil {
 		return true
 	}
-	if ip.IsLoopback() || ip.IsPrivate() || ip.IsUnspecified() || ip.IsLinkLocalMulticast() || ip.IsLinkLocalUnicast() || ip.IsMulticast() {
+	address, ok := netip.AddrFromSlice(ip)
+	if !ok {
 		return true
+	}
+	address = address.Unmap()
+	if !address.IsGlobalUnicast() || address.IsPrivate() {
+		return true
+	}
+	for _, network := range blockedSpecialUseNetworks {
+		if network.Contains(address) {
+			return true
+		}
 	}
 	return false
 }

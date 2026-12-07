@@ -291,6 +291,13 @@ func TestRefreshSessionRotateRecordsInvalidReuse(t *testing.T) {
 	if got := counters.Snapshot()["refresh_session_invalid_use_total"]; got != 1 {
 		t.Fatalf("expected invalid refresh session metric to increment, got %d", got)
 	}
+	// Reuse of a rotated/revoked token must also revoke active replacement sessions.
+	if _, err := svc.Validate(ctx, "refresh-token-v2", now.Add(2*time.Minute)); !errors.Is(err, ErrInvalidRefreshSession) {
+		t.Fatalf("expected active replacement session to be revoked on reuse detection, got %v", err)
+	}
+	if got := counters.Snapshot()["refresh_session_reuse_revocation_total"]; got != 1 {
+		t.Fatalf("expected reuse revocation metric to increment, got %d", got)
+	}
 }
 
 func TestRefreshSessionCleanupExpired(t *testing.T) {

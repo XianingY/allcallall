@@ -40,7 +40,7 @@ func newOrgBillingTestDB(t *testing.T) *gorm.DB {
 	return db
 }
 
-func newOrgBillingTestRouter(t *testing.T, orgID uint64) (*gin.Engine, *commerce.OrgRepository) {
+func newOrgBillingTestRouter(t *testing.T, orgID uint64, role string) (*gin.Engine, *commerce.OrgRepository) {
 	t.Helper()
 	gin.SetMode(gin.TestMode)
 
@@ -49,11 +49,11 @@ func newOrgBillingTestRouter(t *testing.T, orgID uint64) (*gin.Engine, *commerce
 	entitlement := commerce.NewEntitlementService(commerce.NewRepository(db), nil)
 	handler := NewOrgBillingHandler(
 		zerolog.Nop(),
-		func(_ context.Context, _ uint64) (uint64, error) {
+		func(_ context.Context, _ uint64) (uint64, string, error) {
 			if orgID == 0 {
-				return 0, nil
+				return 0, "", nil
 			}
-			return orgID, nil
+			return orgID, role, nil
 		},
 		commerce.NewOrgBillingService(orgRepo),
 		commerce.NewUsageStatsService(orgRepo),
@@ -76,7 +76,7 @@ func newOrgBillingTestRouter(t *testing.T, orgID uint64) (*gin.Engine, *commerce
 // 本测试锁死"组织级端点已接线且按租户隔离"这一契约。
 func TestOrgBillingRoutes(t *testing.T) {
 	t.Run("without tenant context", func(t *testing.T) {
-		router, _ := newOrgBillingTestRouter(t, 0)
+		router, _ := newOrgBillingTestRouter(t, 0, "")
 		rec := httptest.NewRecorder()
 		router.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/v1/org/plan", nil))
 		if rec.Code != http.StatusBadRequest {
@@ -84,8 +84,19 @@ func TestOrgBillingRoutes(t *testing.T) {
 		}
 	})
 
-	t.Run("with tenant context", func(t *testing.T) {
-		router, orgRepo := newOrgBillingTestRouter(t, 4242)
+	t.Run("member role forbidden on billing endpoints", func(t *testing.T) {
+		router, _ := newOrgBillingTestRouter(t, 4242, models.OrganizationRoleMember)
+		for _, path := range []string{"/api/v1/org/plan", "/api/v1/org/usage", "/api/v1/org/invoices/INV-1"} {
+			rec := httptest.NewRecorder()
+			router.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, nil))
+			if rec.Code != http.StatusForbidden {
+				t.Fatalf("%s for member: got %d want 403", path, rec.Code)
+			}
+		}
+	})
+
+	t.Run("with tenant context and admin role", func(t *testing.T) {
+		router, orgRepo := newOrgBillingTestRouter(t, 4242, models.OrganizationRoleAdmin)
 
 		// 预置一条用量账本，验证端点确实读到该组织的数据。
 		if err := commerce.NewOrgBillingService(orgRepo).
@@ -93,7 +104,12 @@ func TestOrgBillingRoutes(t *testing.T) {
 			t.Fatalf("seed usage: %v", err)
 		}
 
-		for _, path := range []string{"/api/v1/org/plan", "/api/v1/org/usage?feature=translation"} {
+		for _, path := range []string{
+			"/api/v1/org/plan",
+			"/api/v1/org/usage?feature=translation",
+			"/api/v1/org/usage?feature=translation&top=-1",
+			"/api/v1/org/usage?feature=translation&top=999999",
+		} {
 			rec := httptest.NewRecorder()
 			router.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, nil))
 			if rec.Code != http.StatusOK {
@@ -102,8 +118,8 @@ func TestOrgBillingRoutes(t *testing.T) {
 		}
 	})
 
-	t.Run("invoice not found is 404", func(t *testing.T) {
-		router, _ := newOrgBillingTestRouter(t, 4242)
+	t.Run("invoice not found is 404 for owner", func(t *testing.T) {
+		router, _ := newOrgBillingTestRouter(t, 4242, models.OrganizationRoleOwner)
 		rec := httptest.NewRecorder()
 		router.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/v1/org/invoices/NOPE-1", nil))
 		if rec.Code != http.StatusNotFound {

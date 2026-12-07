@@ -1,7 +1,10 @@
 package handlers
 
 import (
+	"context"
 	"errors"
+	"fmt"
+	"strings"
 	"testing"
 	"time"
 
@@ -450,6 +453,45 @@ func TestUserHandlerEndpoints(t *testing.T) {
 		expectHandlerStatus(t, rec, 200)
 		if err := env.mock.ExpectationsWereMet(); err != nil {
 			t.Fatalf("unmet sql expectations: %v", err)
+		}
+	})
+
+	t.Run("presence rejects more than 50 emails", func(t *testing.T) {
+		env := newHandlerTestEnv(t)
+		handler := NewUserHandler(env.logger, env.userSvc, env.presence, env.contactSvc)
+		router := newRouterWithClaims(claims, handler.RegisterRoutes)
+
+		emails := make([]string, 0, 51)
+		for i := 0; i < 51; i++ {
+			emails = append(emails, fmt.Sprintf("user%d@example.com", i))
+		}
+		rec := performRequest(t, router, "GET", "/api/v1/presence?emails="+strings.Join(emails, ","), nil)
+		expectHandlerStatus(t, rec, 400)
+	})
+
+	t.Run("presence enforces authorizer scope", func(t *testing.T) {
+		env := newHandlerTestEnv(t)
+		handler := NewUserHandler(env.logger, env.userSvc, env.presence, env.contactSvc, UserHandlerOptions{
+			PresenceAuthorizer: func(_ context.Context, _ uint64, requested []string) (map[string]bool, error) {
+				allowed := map[string]bool{}
+				for _, e := range requested {
+					if e == "bob@example.com" {
+						allowed[e] = true
+					}
+				}
+				return allowed, nil
+			},
+		})
+		router := newRouterWithClaims(claims, handler.RegisterRoutes)
+
+		rec := performRequest(t, router, "GET", "/api/v1/presence?emails=alice@example.com,bob@example.com,stranger@example.com", nil)
+		expectHandlerStatus(t, rec, 200)
+
+		var got map[string]any
+		decodeBody(t, rec.Body.Bytes(), &got)
+		items, ok := got["presence"].([]any)
+		if !ok || len(items) != 2 {
+			t.Fatalf("expected 2 authorized presence items (self + bob), got=%v", got)
 		}
 	})
 

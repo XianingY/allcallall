@@ -14,15 +14,19 @@ import (
 	"github.com/allcallall/backend/internal/diagnostics"
 	"github.com/allcallall/backend/internal/metrics"
 	appserver "github.com/allcallall/backend/internal/server"
-	"github.com/allcallall/backend/internal/signaling"
 )
+
+type realtimeDrainer interface {
+	Drain(reason string) int
+}
 
 func serveUntilShutdown(
 	ctx context.Context,
 	httpServer *http.Server,
 	metricsServer *http.Server,
 	pprofServer *http.Server,
-	signalingHub *signaling.Hub,
+	drainers []realtimeDrainer,
+	stopWorkers func(),
 	log zerolog.Logger,
 ) error {
 	serveErr := make(chan error, 1)
@@ -39,6 +43,9 @@ func serveUntilShutdown(
 	case <-ctx.Done():
 		log.Info().Msg("shutdown signal received")
 	case err := <-serveErr:
+		if stopWorkers != nil {
+			stopWorkers()
+		}
 		if err != nil {
 			shutdownCtx, cancel := context.WithTimeout(context.Background(), shutdownGrace())
 			defer cancel()
@@ -50,6 +57,8 @@ func serveUntilShutdown(
 	}
 
 	// Fail readiness before closing listeners so load balancers can move traffic.
+	// Background workers remain running during the drain delay so in-flight
+	// requests still have healthy outbox/realtime processing.
 	appserver.BeginDrain()
 	if delay := shutdownDrainDelay(); delay > 0 {
 		log.Info().Dur("delay", delay).Msg("draining: waiting for traffic to move to another replica")
@@ -57,8 +66,13 @@ func serveUntilShutdown(
 	}
 
 	// WebSocket connections are hijacked and must be closed explicitly.
-	if n := signalingHub.Drain("server shutting down"); n > 0 {
-		log.Info().Int("connections", n).Msg("realtime connections drained")
+	for _, drainer := range drainers {
+		if drainer == nil {
+			continue
+		}
+		if n := drainer.Drain("server shutting down"); n > 0 {
+			log.Info().Int("connections", n).Msg("realtime connections drained")
+		}
 	}
 
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), shutdownGrace())
@@ -68,6 +82,13 @@ func serveUntilShutdown(
 	} else {
 		log.Info().Msg("http server gracefully stopped")
 	}
+
+	// Only cancel and drain background workers AFTER HTTP has stopped accepting
+	// and serving requests, and BEFORE defers close MySQL/Redis.
+	if stopWorkers != nil {
+		stopWorkers()
+	}
+
 	metrics.Shutdown(shutdownCtx, metricsServer, log)
 	diagnostics.Shutdown(shutdownCtx, pprofServer, log)
 	return nil

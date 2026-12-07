@@ -17,6 +17,10 @@ func (h *CollaborationHandler) handleRoomWS(c *gin.Context) {
 	}
 	requestedID, err := parseUintHeader(c.GetHeader("X-Organization-ID"))
 	if err != nil {
+		JSONError(c, http.StatusBadRequest, "invalid X-Organization-ID")
+		return
+	}
+	if requestedID == 0 {
 		requestedID, err = parseUintHeader(c.Query("organization_id"))
 		if err != nil {
 			JSONError(c, http.StatusBadRequest, "invalid organization_id")
@@ -28,7 +32,11 @@ func (h *CollaborationHandler) handleRoomWS(c *gin.Context) {
 		JSONErrorWithCode(c, http.StatusForbidden, "ORGANIZATION_ACCESS_DENIED", "organization access denied")
 		return
 	}
-	sinceID, _ := parseUintHeader(c.Query("since_id"))
+	sinceID, err := parseUintHeader(c.Query("since_id"))
+	if err != nil {
+		JSONError(c, http.StatusBadRequest, "invalid since_id")
+		return
+	}
 	conn, err := h.wsUpgrader.Upgrade(c.Writer, c.Request, nil)
 	if err != nil {
 		h.logger.Warn().Err(err).Msg("room websocket upgrade failed")

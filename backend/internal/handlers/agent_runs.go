@@ -156,6 +156,10 @@ func (h *AgentHandler) handleStreamRunEvents(c *gin.Context) {
 		return
 	}
 
+	// Disable the server-level WriteTimeout for this long-lived SSE stream so
+	// streaming runs beyond http.Server.WriteTimeout are not terminated abruptly.
+	_ = http.NewResponseController(c.Writer).SetWriteDeadline(time.Time{})
+
 	c.Header("Content-Type", "text/event-stream")
 	c.Header("Cache-Control", "no-cache")
 	c.Header("Connection", "keep-alive")
@@ -174,11 +178,11 @@ func (h *AgentHandler) handleStreamRunEvents(c *gin.Context) {
 		redisCh = sub.Channel()
 	}
 
-	for {
+	pollEvents := func() bool {
 		events, err := h.service.GetRunEvents(c.Request.Context(), organizationID, claims.UserID, runID)
 		if err != nil {
 			h.writeAgentStreamError(c, err)
-			return
+			return true
 		}
 		terminal := false
 		emitted := false
@@ -199,9 +203,14 @@ func (h *AgentHandler) handleStreamRunEvents(c *gin.Context) {
 		if emitted {
 			c.Writer.Flush()
 		}
-		if terminal {
-			return
-		}
+		return terminal
+	}
+
+	if pollEvents() {
+		return
+	}
+
+	for {
 		select {
 		case <-c.Request.Context().Done():
 			return
@@ -209,10 +218,19 @@ func (h *AgentHandler) handleStreamRunEvents(c *gin.Context) {
 			c.SSEvent("stream_timeout", gin.H{"run_id": runID})
 			c.Writer.Flush()
 			return
-		case msg := <-redisCh:
-			c.SSEvent("token", msg.Payload)
-			c.Writer.Flush()
+		case msg, ok := <-redisCh:
+			if !ok {
+				redisCh = nil
+				continue
+			}
+			if msg != nil {
+				c.SSEvent("token", msg.Payload)
+				c.Writer.Flush()
+			}
 		case <-ticker.C:
+			if pollEvents() {
+				return
+			}
 		}
 	}
 }

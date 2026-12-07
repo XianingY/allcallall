@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"os"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -53,6 +54,28 @@ func RunServer(ctx context.Context, cfg *config.Config, appLogger zerolog.Logger
 	}
 
 	rootCtx := ctx
+	// Separate worker lifecycle context from HTTP signal context so workers stay
+	// alive during the readiness drain delay and HTTP shutdown, then stop cleanly
+	// BEFORE deferred DB/Redis closes execute.
+	workerCtx, cancelWorkers := context.WithCancel(context.WithoutCancel(rootCtx))
+	var workerWG sync.WaitGroup
+	var stopWorkersOnce sync.Once
+	stopWorkers := func() {
+		stopWorkersOnce.Do(func() {
+			cancelWorkers()
+			done := make(chan struct{})
+			go func() {
+				workerWG.Wait()
+				close(done)
+			}()
+			select {
+			case <-done:
+			case <-time.After(10 * time.Second):
+				appLogger.Warn().Msg("timed out waiting for background workers to exit")
+			}
+		})
+	}
+
 	counterStore := metrics.NewCounterStore()
 	appruntime.ConfigureTraceFromEnv(appLogger)
 	// 告警分级路由：此前 internal/alerting 整包零引用，P1/P2/P3 告警无人接收。
@@ -98,9 +121,13 @@ func RunServer(ctx context.Context, cfg *config.Config, appLogger zerolog.Logger
 			appLogger.Warn().Err(err).Msg("redis client close with error")
 		}
 	}()
+	// Deferred AFTER closeDB and redisClient.Close so LIFO unwinding always
+	// cancels and drains background workers before closing DB/Redis even on early
+	// startup errors.
+	defer stopWorkers()
 
-	// Start Redis pool metrics sampler with the root lifecycle context.
-	cache.StartRedisPoolMetrics(rootCtx, redisClient, 15*time.Second)
+	// Start Redis pool metrics sampler with the worker lifecycle context.
+	cache.StartRedisPoolMetrics(workerCtx, redisClient, 15*time.Second)
 
 	rateLimitSvc := ratelimit.NewService(redisClient)
 	// RateLimit is wired via server.RegisterRoutes (exempting kubelet probes
@@ -186,7 +213,7 @@ func RunServer(ctx context.Context, cfg *config.Config, appLogger zerolog.Logger
 	// 高吞吐下协程无上限、失败静默。统一改为有界池 + 重试 + 死信告警。
 	backgroundJobs := appruntime.AsyncPoolsFromEnv(appLogger, counterStore, alertingSvc)
 	for _, pool := range backgroundJobs {
-		pool.Start(rootCtx)
+		pool.Start(workerCtx)
 		defer pool.Close()
 	}
 	collaborationSvc.WithAsyncPool(appruntime.PoolByName(backgroundJobs, "moderation"))
@@ -199,7 +226,7 @@ func RunServer(ctx context.Context, cfg *config.Config, appLogger zerolog.Logger
 	appruntime.RegisterKnowledgeOutboxHandlers(outboxProcessor, knowledgeSvc, appLogger)
 	appruntime.RegisterCollaborationOutboxHandlers(outboxProcessor, collaborationSvc, appLogger)
 	chatHub := collaboration.NewChatHub(redisClient, appLogger)
-	chatHub.Start(rootCtx)
+	chatHub.Start(workerCtx)
 	collaborationSvc.WithPublisher(chatHub)
 	recordingStorage, err := appruntime.RecordingStorageFromEnv()
 	if err != nil {
@@ -208,7 +235,7 @@ func RunServer(ctx context.Context, cfg *config.Config, appLogger zerolog.Logger
 	collaborationSvc.WithRecordingStorage(recordingStorage)
 	// 启动录制文件上传 Worker：persist 阶段 S3 上传失败时，后台带退避重试，
 	// 保证录制文件最终一定落到对象存储（接替原先 RoomEngine 的 fire-and-forget 异步上传）。
-	collaborationSvc.StartUploadWorker(rootCtx, 15*time.Second)
+	collaborationSvc.StartUploadWorker(workerCtx, 15*time.Second)
 	transcriptionProvider, transcriptionEnabled, err := appruntime.TranscriptionProviderFromEnv()
 	if err != nil {
 		return fmt.Errorf("initialize transcription provider: %w", err)
@@ -309,29 +336,62 @@ func RunServer(ctx context.Context, cfg *config.Config, appLogger zerolog.Logger
 	})
 	presenceManager := presence.NewManager(redisClient, appLogger, userSvc)
 
+	presenceAuthorizer := func(ctx context.Context, requesterID uint64, requestedEmails []string) (map[string]bool, error) {
+		allowed := make(map[string]bool, len(requestedEmails))
+		if len(requestedEmails) == 0 {
+			return allowed, nil
+		}
+		var contactEmails []string
+		if err := db.WithContext(ctx).
+			Table("contacts").
+			Select("LOWER(users.email)").
+			Joins("JOIN users ON users.id = contacts.contact_id").
+			Where("contacts.owner_id = ? AND LOWER(users.email) IN ?", requesterID, requestedEmails).
+			Pluck("LOWER(users.email)", &contactEmails).Error; err != nil {
+			return nil, err
+		}
+		for _, e := range contactEmails {
+			allowed[strings.ToLower(e)] = true
+		}
+		var orgEmails []string
+		if err := db.WithContext(ctx).
+			Table("organization_members AS m1").
+			Select("DISTINCT LOWER(users.email)").
+			Joins("JOIN organization_members AS m2 ON m1.organization_id = m2.organization_id").
+			Joins("JOIN users ON users.id = m2.user_id").
+			Where("m1.user_id = ? AND LOWER(users.email) IN ?", requesterID, requestedEmails).
+			Pluck("LOWER(users.email)", &orgEmails).Error; err != nil {
+			return nil, err
+		}
+		for _, e := range orgEmails {
+			allowed[strings.ToLower(e)] = true
+		}
+		return allowed, nil
+	}
 	userHandler := handlers.NewUserHandler(appLogger, userSvc, presenceManager, contactSvc, handlers.UserHandlerOptions{
-		Commerce:        commerceSvc,
-		Limits:          rateLimitSvc,
-		Metrics:         counterStore,
-		RefreshSessions: refreshSessionSvc,
+		Commerce:           commerceSvc,
+		Limits:             rateLimitSvc,
+		Metrics:            counterStore,
+		RefreshSessions:    refreshSessionSvc,
+		PresenceAuthorizer: presenceAuthorizer,
 	})
 	pushHandler := handlers.NewPushHandler(appLogger, userSvc)
 	commercialHandler := handlers.NewCommercialHandler(appLogger, userSvc, commerceSvc, verificationCodeSvc, mailSvc, rateLimitSvc, counterStore, refreshSessionSvc)
-	// 组织归属从已认证主体派生（复用组织服务的成员关系查询），
+	// 组织归属与角色从已认证主体派生（复用组织服务的成员关系查询），
 	// 绝不采信客户端传入的 X-Organization-ID。返回 0 表示该用户尚无组织，
-	// 组织级端点（org billing）会以 400 拒绝。
-	resolveUserOrg := func(ctx context.Context, userID uint64) (uint64, error) {
+	// 组织级计费端点仅放行 owner/admin 角色。
+	resolveUserOrg := func(ctx context.Context, userID uint64) (uint64, string, error) {
 		if userID == 0 {
-			return 0, nil
+			return 0, "", nil
 		}
-		org, _, err := collaborationSvc.ResolveOrganization(ctx, userID, 0)
+		org, role, err := collaborationSvc.ResolveOrganization(ctx, userID, 0)
 		if err != nil {
-			return 0, err
+			return 0, "", err
 		}
 		if org == nil {
-			return 0, nil
+			return 0, "", nil
 		}
-		return org.ID, nil
+		return org.ID, role, nil
 	}
 	orgBillingHandler := handlers.NewOrgBillingHandler(appLogger, resolveUserOrg, orgBillingSvc, usageStatsSvc, invoiceSvc, quotaSvc)
 	collaborationHandler := handlers.NewCollaborationHandler(appLogger, collaborationSvc, userSvc, chatHub, wsOriginCheck)
@@ -344,9 +404,13 @@ func RunServer(ctx context.Context, cfg *config.Config, appLogger zerolog.Logger
 	invitationHandler := handlers.NewInvitationHandler(appLogger, invitationSvc, contactSvc, userSvc)
 	webrtcHandler := handlers.NewWebRTCHandler(appLogger, cfg.WebRTC)
 	signalingHub := signaling.NewHub(redisClient, appLogger, presenceManager)
-	signalingHub.StartPresenceFeed(rootCtx)
+	signalingHub.StartPresenceFeed(workerCtx)
 	presenceBroadcaster := presence.NewBroadcaster(redisClient, appLogger)
-	go presenceBroadcaster.Start(rootCtx)
+	workerWG.Add(1)
+	go func() {
+		defer workerWG.Done()
+		presenceBroadcaster.Start(workerCtx)
+	}()
 
 	// 周期（weekly）任务调度：仓储 + 服务 + 调度器
 	// Weekly task scheduler: repository, service, scheduler worker.
@@ -388,7 +452,11 @@ func RunServer(ctx context.Context, cfg *config.Config, appLogger zerolog.Logger
 		} else {
 			appLogger.Info().Msg("seeded builtin scheduled ops jobs (growth/retention, compliance audit, pentest plan)")
 		}
-		go scheduler.Run(rootCtx, time.Duration(cfg.TaskScheduler.IntervalSec)*time.Second)
+		workerWG.Add(1)
+		go func() {
+			defer workerWG.Done()
+			scheduler.Run(workerCtx, time.Duration(cfg.TaskScheduler.IntervalSec)*time.Second)
+		}()
 		appLogger.Info().Str("worker_id", cfg.TaskScheduler.WorkerID).Msg("weekly task scheduler started")
 	} else {
 		appLogger.Info().Msg("weekly task scheduler disabled (set TASK_SCHEDULER_ENABLED=true to enable)")
@@ -467,12 +535,20 @@ func RunServer(ctx context.Context, cfg *config.Config, appLogger zerolog.Logger
 		if err := gateway.Register(rootCtx, cfg.ConnectionGateway.AdvertiseAddr); err != nil {
 			appLogger.Error().Err(err).Msg("connection gateway self-register failed")
 		}
-		go gateway.Start(rootCtx)
+		workerWG.Add(1)
 		go func() {
-			<-rootCtx.Done()
+			defer workerWG.Done()
+			gateway.Start(workerCtx)
+		}()
+		workerWG.Add(1)
+		go func() {
+			defer workerWG.Done()
+			<-workerCtx.Done()
 			// The shutdown context is already cancelled, but deregistration still
 			// needs a usable context for the final Redis cleanup.
-			if derr := gateway.Deregister(context.WithoutCancel(rootCtx)); derr != nil {
+			deregCtx, deregCancel := context.WithTimeout(context.Background(), 3*time.Second)
+			defer deregCancel()
+			if derr := gateway.Deregister(deregCtx); derr != nil {
 				appLogger.Warn().Err(derr).Msg("connection gateway deregister failed")
 			}
 		}()
@@ -544,12 +620,12 @@ func RunServer(ctx context.Context, cfg *config.Config, appLogger zerolog.Logger
 			outboxEvents = append(outboxEvents, appruntime.EventSettlementRoomEnd)
 		}
 		appruntime.ConfigureEmbeddedAgentOutboxProcessorFromEnv(outboxProcessor, "api-embedded-outbox", outboxEvents...)
-		appruntime.StartCleanupWorker(rootCtx, appLogger, collaborationSvc, refreshSessionSvc)
-		appruntime.StartAgentRecoveryWorker(rootCtx, appLogger, agentSvc)
+		appruntime.StartCleanupWorker(workerCtx, appLogger, collaborationSvc, refreshSessionSvc)
+		appruntime.StartAgentRecoveryWorker(workerCtx, appLogger, agentSvc)
 		if mcpRuntime.Enabled {
-			appruntime.StartMCPReconciliationWorker(rootCtx, appLogger, mcpSvc)
+			appruntime.StartMCPReconciliationWorker(workerCtx, appLogger, mcpSvc)
 		}
-		appruntime.StartOutboxWorker(rootCtx, appLogger, outboxProcessor)
+		appruntime.StartOutboxWorker(workerCtx, appLogger, outboxProcessor)
 	} else {
 		appLogger.Info().Msg("embedded workers disabled; expecting standalone workers")
 	}
@@ -577,5 +653,13 @@ func RunServer(ctx context.Context, cfg *config.Config, appLogger zerolog.Logger
 		pprofServer = diagnostics.Serve(cfg.Pprof.Addr, appLogger)
 	}
 
-	return serveUntilShutdown(rootCtx, httpServer, metricsServer, pprofServer, signalingHub, appLogger)
+	return serveUntilShutdown(
+		rootCtx,
+		httpServer,
+		metricsServer,
+		pprofServer,
+		[]realtimeDrainer{signalingHub, chatHub},
+		stopWorkers,
+		appLogger,
+	)
 }

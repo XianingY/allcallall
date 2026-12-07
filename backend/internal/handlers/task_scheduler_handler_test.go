@@ -127,6 +127,24 @@ func TestTaskHandlerPauseFlow(t *testing.T) {
 	}
 }
 
+func TestTaskHandlerRejectsForeignOrgID(t *testing.T) {
+	r, _ := newTaskHandlerTestRouter(t)
+
+	body, _ := json.Marshal(map[string]any{
+		"title":           "cross-tenant task",
+		"org_id":          99999,
+		"weekdays":        []int{1},
+		"run_time_of_day": "09:00",
+	})
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/tasks", bytes.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+	w := httptest.NewRecorder()
+	r.ServeHTTP(w, req)
+	if w.Code != http.StatusForbidden {
+		t.Fatalf("expected 403 when creating task for non-member org, got %d body=%s", w.Code, w.Body.String())
+	}
+}
+
 func itoa(v uint64) string {
 	if v == 0 {
 		return "0"

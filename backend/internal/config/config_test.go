@@ -633,26 +633,28 @@ func TestListenerDefaults(t *testing.T) {
 	if !cfg.Metrics.Enabled || cfg.Metrics.Addr != ":9090" {
 		t.Fatalf("metrics defaults = %+v, want enabled on :9090", cfg.Metrics)
 	}
-	if !cfg.Pprof.Enabled || cfg.Pprof.Addr != ":6060" {
-		t.Fatalf("pprof defaults = %+v, want enabled on :6060", cfg.Pprof)
+	if cfg.Pprof.Enabled || cfg.Pprof.Addr != "127.0.0.1:6060" {
+		t.Fatalf("pprof defaults = %+v, want disabled on 127.0.0.1:6060", cfg.Pprof)
 	}
 
-	// Explicit yaml values must survive applyBaseDefaults; the env override
-	// pass is what deployment toggles go through.
-	cfg = Config{
-		Metrics: MetricsConfig{Enabled: true, Addr: ":9191"},
-		Pprof:   PprofConfig{Enabled: true, Addr: ":6161"},
+	// Explicit yaml values (including metrics.enabled: false) must survive applyBaseDefaults.
+	var fromYAML Config
+	if err := yaml.Unmarshal([]byte("metrics:\n  enabled: false\n  addr: \":9191\"\npprof:\n  enabled: true\n  addr: \":6161\"\n"), &fromYAML); err != nil {
+		t.Fatalf("unmarshal listener yaml: %v", err)
 	}
-	cfg.applyBaseDefaults()
-	if cfg.Metrics.Addr != ":9191" || cfg.Pprof.Addr != ":6161" {
-		t.Fatalf("applyBaseDefaults overwrote explicit listener values: %+v %+v", cfg.Metrics, cfg.Pprof)
+	fromYAML.applyBaseDefaults()
+	if fromYAML.Metrics.Enabled {
+		t.Fatalf("explicit YAML metrics.enabled=false must not be overwritten")
+	}
+	if fromYAML.Metrics.Addr != ":9191" || !fromYAML.Pprof.Enabled || fromYAML.Pprof.Addr != ":6161" {
+		t.Fatalf("applyBaseDefaults overwrote explicit listener values: %+v %+v", fromYAML.Metrics, fromYAML.Pprof)
 	}
 }
 
 func TestListenerEnvOverrides(t *testing.T) {
 	t.Setenv("METRICS_LISTENER_ENABLED", "false")
 	t.Setenv("METRICS_LISTENER_ADDR", ":9292")
-	t.Setenv("PPROF_LISTENER_ENABLED", "off")
+	t.Setenv("PPROF_LISTENER_ENABLED", "true")
 	t.Setenv("PPROF_LISTENER_ADDR", "127.0.0.1:6262")
 
 	cfg := Config{}
@@ -665,8 +667,8 @@ func TestListenerEnvOverrides(t *testing.T) {
 	if cfg.Metrics.Addr != ":9292" {
 		t.Fatalf("METRICS_LISTENER_ADDR override = %q, want :9292", cfg.Metrics.Addr)
 	}
-	if cfg.Pprof.Enabled {
-		t.Fatalf("PPROF_LISTENER_ENABLED=off should disable pprof listener")
+	if !cfg.Pprof.Enabled {
+		t.Fatalf("PPROF_LISTENER_ENABLED=true should enable pprof listener")
 	}
 	if cfg.Pprof.Addr != "127.0.0.1:6262" {
 		t.Fatalf("PPROF_LISTENER_ADDR override = %q, want 127.0.0.1:6262", cfg.Pprof.Addr)

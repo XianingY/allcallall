@@ -149,3 +149,15 @@ func (r *Repository) SetNextRunAt(ctx context.Context, id uint64, nextRunAt time
 			"updated_at":  time.Now().UTC(),
 		}).Error
 }
+
+// IsOrganizationMember returns true when userID is a member of orgID.
+func (r *Repository) IsOrganizationMember(ctx context.Context, userID, orgID uint64) (bool, error) {
+	var count int64
+	if err := r.db.WithContext(ctx).
+		Model(&models.OrganizationMember{}).
+		Where("organization_id = ? AND user_id = ?", orgID, userID).
+		Count(&count).Error; err != nil {
+		return false, err
+	}
+	return count > 0, nil
+}

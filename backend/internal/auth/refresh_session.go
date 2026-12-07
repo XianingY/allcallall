@@ -115,9 +115,16 @@ func (s *RefreshSessionService) Rotate(ctx context.Context, currentToken string,
 			"last_used_at":   now,
 			"replaced_by_id": replacement.ID,
 		}
-		return tx.Model(&models.RefreshSession{}).
+		res := tx.Model(&models.RefreshSession{}).
 			Where("id = ? AND revoked_at IS NULL", current.ID).
-			Updates(updates).Error
+			Updates(updates)
+		if res.Error != nil {
+			return res.Error
+		}
+		if res.RowsAffected != 1 {
+			return ErrInvalidRefreshSession
+		}
+		return nil
 	}); err != nil {
 		if errors.Is(err, ErrInvalidRefreshSession) {
 			if recordErr := s.RecordInvalidUse(ctx, currentToken, now); recordErr != nil {
@@ -234,8 +241,18 @@ func (s *RefreshSessionService) RecordInvalidUse(ctx context.Context, token stri
 	if hash == "" {
 		return nil
 	}
-	result := s.db.WithContext(ctx).Model(&models.RefreshSession{}).
+	var session models.RefreshSession
+	err := s.db.WithContext(ctx).
 		Where("token_hash = ?", hash).
+		Take(&session).Error
+	if err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil
+		}
+		return err
+	}
+	result := s.db.WithContext(ctx).Model(&models.RefreshSession{}).
+		Where("id = ?", session.ID).
 		Updates(map[string]any{
 			"invalid_use_count":   gorm.Expr("invalid_use_count + ?", 1),
 			"last_invalid_use_at": now,
@@ -245,6 +262,16 @@ func (s *RefreshSessionService) RecordInvalidUse(ctx context.Context, token stri
 	}
 	if result.RowsAffected > 0 && s.metrics != nil {
 		s.metrics.Inc("refresh_session_invalid_use_total")
+	}
+	// Replaying a previously revoked/rotated refresh token indicates token theft
+	// (RFC 9700 / OAuth 2.1 reuse detection): revoke all active sessions for the user.
+	if session.RevokedAt != nil && session.UserID > 0 {
+		if _, err := s.RevokeAllForUser(ctx, session.UserID, now); err != nil {
+			return err
+		}
+		if s.metrics != nil {
+			s.metrics.Inc("refresh_session_reuse_revocation_total")
+		}
 	}
 	return nil
 }

@@ -15,7 +15,105 @@ import (
 	"github.com/allcallall/backend/internal/trace"
 )
 
-const requestIDHeader = "X-Request-ID"
+const (
+	requestIDHeader          = "X-Request-ID"
+	trustedProxiesContextKey = "server.trusted_proxy_nets"
+)
+
+// TrustedProxiesFromEnv returns the list of proxy IPs/CIDRs whose forwarded
+// headers (X-Forwarded-For, X-Forwarded-Proto) are trusted.
+//
+// Defaults to loopback (127.0.0.1, ::1) so a local/sidecar reverse proxy works
+// out of the box without trusting arbitrary internet peers. Set
+// TRUSTED_PROXIES=none to trust no proxies, or a comma-separated list of
+// IP/CIDR entries (e.g. "127.0.0.1,10.0.0.0/8") for cluster ingress networks.
+func TrustedProxiesFromEnv() []string {
+	raw := strings.TrimSpace(os.Getenv("TRUSTED_PROXIES"))
+	if raw == "" {
+		return []string{"127.0.0.1", "::1"}
+	}
+	switch strings.ToLower(raw) {
+	case "none", "off", "false":
+		return nil
+	}
+	return splitCSV(raw)
+}
+
+func parseTrustedProxyNets(entries []string) []*net.IPNet {
+	if len(entries) == 0 {
+		return nil
+	}
+	nets := make([]*net.IPNet, 0, len(entries))
+	for _, entry := range entries {
+		entry = strings.TrimSpace(entry)
+		if entry == "" {
+			continue
+		}
+		if strings.Contains(entry, "/") {
+			if _, ipNet, err := net.ParseCIDR(entry); err == nil {
+				nets = append(nets, ipNet)
+			}
+			continue
+		}
+		if ip := net.ParseIP(entry); ip != nil {
+			if ipv4 := ip.To4(); ipv4 != nil {
+				nets = append(nets, &net.IPNet{IP: ipv4, Mask: net.CIDRMask(32, 32)})
+			} else {
+				nets = append(nets, &net.IPNet{IP: ip, Mask: net.CIDRMask(128, 128)})
+			}
+		}
+	}
+	return nets
+}
+
+func trustedProxyContextMiddleware(trusted []*net.IPNet) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		c.Set(trustedProxiesContextKey, trusted)
+		c.Next()
+	}
+}
+
+func isTrustedProxyPeer(c *gin.Context) bool {
+	if c == nil || c.Request == nil {
+		return false
+	}
+	var trusted []*net.IPNet
+	if raw, ok := c.Get(trustedProxiesContextKey); ok {
+		trusted, _ = raw.([]*net.IPNet)
+	} else {
+		trusted = parseTrustedProxyNets(TrustedProxiesFromEnv())
+	}
+	if len(trusted) == 0 {
+		return false
+	}
+	host := strings.TrimSpace(c.Request.RemoteAddr)
+	if h, _, err := net.SplitHostPort(host); err == nil {
+		host = h
+	}
+	ip := net.ParseIP(host)
+	if ip == nil {
+		return false
+	}
+	for _, ipNet := range trusted {
+		if ipNet.Contains(ip) {
+			return true
+		}
+	}
+	return false
+}
+
+func isHTTPSRequest(c *gin.Context) bool {
+	if c == nil || c.Request == nil {
+		return false
+	}
+	if c.Request.TLS != nil {
+		return true
+	}
+	if !isTrustedProxyPeer(c) {
+		return false
+	}
+	return strings.EqualFold(strings.TrimSpace(c.GetHeader("X-Forwarded-Proto")), "https")
+}
 
 // maskLoggedIP redacts the host portion of an address before it is logged.
 //
@@ -52,8 +150,8 @@ func maskLoggedIP(value string) string {
 
 // RequireTLS 返回一个强制使用 HTTPS 的中间件（当 enabled 为 true 时）。
 // 判定顺序：请求直接携带 TLS 状态（c.Request.TLS != nil）视为安全；
-// 经反向代理终结 TLS 的场景下，信任 X-Forwarded-Proto: https。
-// 两者皆不满足时返回 403，防止令牌/会话在明文通道上被中间人截获。
+// 仅当对端 IP 位于 TRUSTED_PROXIES 白名单内时，才信任 X-Forwarded-Proto: https。
+// 两者皆不满足时返回 403，防止未受信任客户端伪造代理头绕过明文拦截。
 // 关闭（enabled=false）时本中间件为空操作，保持向后兼容。
 // RequireTLS rejects non-HTTPS requests with 403 when enabled.
 func RequireTLS(enabled bool) gin.HandlerFunc {
@@ -62,7 +160,7 @@ func RequireTLS(enabled bool) gin.HandlerFunc {
 			c.Next()
 			return
 		}
-		if c.Request.TLS != nil || strings.EqualFold(c.GetHeader("X-Forwarded-Proto"), "https") {
+		if isHTTPSRequest(c) {
 			c.Next()
 			return
 		}
@@ -160,7 +258,7 @@ func SecurityHeadersMiddleware() gin.HandlerFunc {
 		// API 本身不需要摄像头/麦克风，但 Web 端会议在 API 同源页面内
 		// 使用 WebRTC；keep camera/microphone 自域可用，其余能力默认全关。
 		headers.Set("Permissions-Policy", "camera=(self), microphone=(self), display-capture=(self), geolocation=(), payment=(), usb=()")
-		if c.Request.TLS != nil || strings.EqualFold(strings.TrimSpace(c.GetHeader("X-Forwarded-Proto")), "https") {
+		if isHTTPSRequest(c) {
 			headers.Set("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
 		}
 		c.Next()
@@ -200,11 +298,12 @@ func requestLogger(log zerolog.Logger, counters *metrics.CounterStore) gin.Handl
 // ForceHTTPSRedirect 返回一个 301 重定向中间件：对明文 HTTP 请求（且非本地健康检查）
 // 统一跳转到等效的 https 地址。与 RequireTLS（对 API 返回 403）互补——
 // 前者用于 Web 用户无感升级到 HTTPS，后者用于阻止明文 API 调用泄露令牌。
-// 经反向代理终结 TLS 时，信任 X-Forwarded-Proto: https。
+// 仅在受信任代理链路下采信 X-Forwarded-Proto: https，重定向目标始终使用
+// c.Request.Host（不采信可伪造的 X-Forwarded-Host，避免开放重定向）。
 // ForceHTTPSRedirect redirects plaintext HTTP traffic to HTTPS (301).
 func ForceHTTPSRedirect() gin.HandlerFunc {
 	return func(c *gin.Context) {
-		if c.Request.TLS != nil || strings.EqualFold(c.GetHeader("X-Forwarded-Proto"), "https") {
+		if isHTTPSRequest(c) {
 			c.Next()
 			return
 		}
@@ -212,9 +311,10 @@ func ForceHTTPSRedirect() gin.HandlerFunc {
 			c.Next()
 			return
 		}
-		host := c.GetHeader("X-Forwarded-Host")
-		if host == "" {
-			host = c.Request.Host
+		host := strings.TrimSpace(c.Request.Host)
+		if host == "" || strings.ContainsAny(host, "/\\@\r\n") {
+			c.AbortWithStatusJSON(http.StatusBadRequest, gin.H{"error": "invalid host header"})
+			return
 		}
 		target := &url.URL{
 			Scheme:   "https",

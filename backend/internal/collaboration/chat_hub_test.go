@@ -86,3 +86,37 @@ func TestChatHubLocalOnlyFallback(t *testing.T) {
 		t.Fatal("local client did not receive event in local-only mode")
 	}
 }
+
+func TestChatHubDrainConcurrentPublish(t *testing.T) {
+	hub := NewChatHub(nil, zerolog.Nop())
+	client := &chatClient{
+		userID: 42,
+		orgID:  7,
+		send:   make(chan []byte, 4),
+		done:   make(chan struct{}),
+	}
+	hub.addClient(client)
+
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		for i := 0; i < 50; i++ {
+			_ = hub.PublishToUser(context.Background(), RealtimeEventRecord{
+				ID:             uint64(i + 1),
+				UserID:         42,
+				OrganizationID: 7,
+				Event:          "chat.message",
+			})
+		}
+	}()
+
+	drained := hub.Drain("shutdown")
+	if drained != 1 {
+		t.Fatalf("expected 1 drained client, got %d", drained)
+	}
+	<-done
+	// Subsequent Drain is idempotent.
+	if second := hub.Drain("shutdown"); second != 0 {
+		t.Fatalf("expected 0 on second drain, got %d", second)
+	}
+}

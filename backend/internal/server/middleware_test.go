@@ -50,17 +50,50 @@ func TestRequireTLSAcceptsDirectTLSAndForwardedProto(t *testing.T) {
 		t.Fatalf("direct TLS request should pass, got %d", recTLS.Code)
 	}
 
-	// 经反代终结 TLS：X-Forwarded-Proto: https。
-	// Behind a TLS-terminating proxy: X-Forwarded-Proto: https.
+	// 经受信任反代（默认回环）终结 TLS：X-Forwarded-Proto: https。
+	// Behind a trusted TLS-terminating proxy (loopback by default): X-Forwarded-Proto: https.
 	routerProxy := gin.New()
 	routerProxy.Use(RequireTLS(true))
 	routerProxy.GET("/ok", handler)
 	reqProxy := httptest.NewRequest(http.MethodGet, "/ok", nil)
+	reqProxy.RemoteAddr = "127.0.0.1:54321"
 	reqProxy.Header.Set("X-Forwarded-Proto", "https")
 	recProxy := httptest.NewRecorder()
 	routerProxy.ServeHTTP(recProxy, reqProxy)
 	if recProxy.Code != http.StatusOK {
-		t.Fatalf("forwarded-proto https should pass, got %d", recProxy.Code)
+		t.Fatalf("forwarded-proto https from trusted proxy should pass, got %d", recProxy.Code)
+	}
+
+	// 非受信任对端伪造 X-Forwarded-Proto: https 必须被拒绝。
+	// An untrusted peer spoofing X-Forwarded-Proto: https must be rejected.
+	reqSpoof := httptest.NewRequest(http.MethodGet, "/ok", nil)
+	reqSpoof.RemoteAddr = "203.0.113.10:54321"
+	reqSpoof.Header.Set("X-Forwarded-Proto", "https")
+	recSpoof := httptest.NewRecorder()
+	routerProxy.ServeHTTP(recSpoof, reqSpoof)
+	if recSpoof.Code != http.StatusForbidden {
+		t.Fatalf("spoofed forwarded-proto https from untrusted peer must return 403, got %d", recSpoof.Code)
+	}
+}
+
+func TestForceHTTPSRedirectIgnoresSpoofedForwardedHost(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	router := gin.New()
+	router.Use(ForceHTTPSRedirect())
+	router.GET("/app", func(c *gin.Context) { c.Status(http.StatusOK) })
+
+	req := httptest.NewRequest(http.MethodGet, "http://app.example.com/app?x=1", nil)
+	req.RemoteAddr = "203.0.113.9:12345"
+	req.Header.Set("X-Forwarded-Proto", "https")
+	req.Header.Set("X-Forwarded-Host", "evil.example.net")
+	rec := httptest.NewRecorder()
+	router.ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusMovedPermanently {
+		t.Fatalf("expected 301 redirect for untrusted spoofed proto, got %d", rec.Code)
+	}
+	if got := rec.Header().Get("Location"); got != "https://app.example.com/app?x=1" {
+		t.Fatalf("expected redirect to Request.Host, got %q", got)
 	}
 }
 
@@ -197,6 +230,7 @@ func TestSecurityHeadersMiddleware(t *testing.T) {
 	router.GET("/ok", func(c *gin.Context) { c.Status(http.StatusNoContent) })
 
 	req := httptest.NewRequest(http.MethodGet, "/ok", nil)
+	req.RemoteAddr = "127.0.0.1:12345"
 	req.Header.Set("X-Forwarded-Proto", "https")
 	rec := httptest.NewRecorder()
 	router.ServeHTTP(rec, req)

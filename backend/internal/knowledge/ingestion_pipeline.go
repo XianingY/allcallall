@@ -179,6 +179,11 @@ func (s *Service) fetchURLText(ctx context.Context, rawURL string) (string, erro
 		client = &http.Client{Timeout: 10 * time.Second}
 	}
 	secureClient := *client
+	if secureClient.Transport == nil {
+		secureClient.Transport = newSSRFSafeTransport(nil)
+	} else if baseTransport, ok := secureClient.Transport.(*http.Transport); ok {
+		secureClient.Transport = newSSRFSafeTransport(baseTransport)
+	}
 	secureClient.CheckRedirect = secureRedirectPolicy(client.CheckRedirect)
 	resp, err := secureClient.Do(req)
 	if err != nil {
@@ -283,4 +288,54 @@ func validateFetchURL(rawURL string) (*url.URL, error) {
 		}
 	}
 	return parsed, nil
+}
+
+// newSSRFSafeTransport returns a cloned http.Transport whose DialContext
+// resolves the destination host, verifies every resolved IP against
+// isPrivateIP, and dials the validated literal IP directly. This closes the
+// DNS-rebinding TOCTOU window between validateFetchURL and TCP connect.
+func newSSRFSafeTransport(base *http.Transport) *http.Transport {
+	var transport *http.Transport
+	if base != nil {
+		transport = base.Clone()
+	} else if def, ok := http.DefaultTransport.(*http.Transport); ok {
+		transport = def.Clone()
+	} else {
+		transport = &http.Transport{}
+	}
+	dialer := &net.Dialer{
+		Timeout:   5 * time.Second,
+		KeepAlive: 30 * time.Second,
+	}
+	transport.DialContext = func(ctx context.Context, network, addr string) (net.Conn, error) {
+		host, port, err := net.SplitHostPort(addr)
+		if err != nil {
+			return nil, err
+		}
+		if host == "" || strings.EqualFold(host, "localhost") || strings.HasSuffix(strings.ToLower(host), ".local") {
+			return nil, errors.New("local urls are not allowed")
+		}
+		ips, err := net.DefaultResolver.LookupIPAddr(ctx, host)
+		if err != nil {
+			return nil, err
+		}
+		if len(ips) == 0 {
+			return nil, errors.New("no ip addresses resolved for host")
+		}
+		for _, ipAddr := range ips {
+			if isPrivateIP(ipAddr.IP) {
+				return nil, errors.New("private or local urls are not allowed")
+			}
+		}
+		var lastErr error
+		for _, ipAddr := range ips {
+			conn, dialErr := dialer.DialContext(ctx, network, net.JoinHostPort(ipAddr.IP.String(), port))
+			if dialErr == nil {
+				return conn, nil
+			}
+			lastErr = dialErr
+		}
+		return nil, lastErr
+	}
+	return transport
 }

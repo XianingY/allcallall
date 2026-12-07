@@ -33,7 +33,18 @@ type UserHandler struct {
 	// refreshSessions 吊销刷新会话。改密码后必须吊销全部会话：否则被盗的
 	// refresh cookie 在密码修改后仍能无限续期，密码轮换失去隔离作用。
 	refreshSessions RefreshSessionRevoker
+	// presenceAuthorizer restricts /presence queries to self, contacts, and
+	// co-organization members when wired.
+	presenceAuthorizer PresenceAuthorizer
 }
+
+// PresenceAuthorizer returns the set of lowercased emails that requesterID is
+// authorized to query presence for (typically contacts and co-org members).
+type PresenceAuthorizer func(ctx context.Context, requesterID uint64, requestedEmails []string) (map[string]bool, error)
+
+// maxPresenceQueryEmails caps the number of emails in a single /presence query
+// to prevent Redis MGET amplification.
+const maxPresenceQueryEmails = 50
 
 // RefreshSessionRevoker 是 UserHandler/CommercialHandler 需要的最小吊销
 // 接口，便于测试注入，也避免 handler 直接依赖 auth 包完整服务。
@@ -47,7 +58,8 @@ type UserHandlerOptions struct {
 	Metrics  metrics.Recorder
 	// RefreshSessions 可为 nil（如未启用会话服务的部署）；为 nil 时改密
 	// 码不吊销会话，但登录/刷新端点本来也无法使用该服务。
-	RefreshSessions RefreshSessionRevoker
+	RefreshSessions    RefreshSessionRevoker
+	PresenceAuthorizer PresenceAuthorizer
 }
 
 // NewUserHandler 构造函数
@@ -64,14 +76,15 @@ func NewUserHandler(
 		opt = options[0]
 	}
 	return &UserHandler{
-		logger:          log.With().Str("component", "user_handler").Logger(),
-		users:           users,
-		presence:        presence,
-		contacts:        contacts,
-		commerce:        opt.Commerce,
-		limits:          opt.Limits,
-		metrics:         opt.Metrics,
-		refreshSessions: opt.RefreshSessions,
+		logger:             log.With().Str("component", "user_handler").Logger(),
+		users:              users,
+		presence:           presence,
+		contacts:           contacts,
+		commerce:           opt.Commerce,
+		limits:             opt.Limits,
+		metrics:            opt.Metrics,
+		refreshSessions:    opt.RefreshSessions,
+		presenceAuthorizer: opt.PresenceAuthorizer,
 	}
 }
 
@@ -189,15 +202,55 @@ func (h *UserHandler) handlePresence(c *gin.Context) {
 	if raw == "" {
 		emails = []string{claims.Email}
 	} else {
+		seen := make(map[string]struct{})
 		for _, part := range strings.Split(raw, ",") {
 			email := strings.TrimSpace(part)
-			if email != "" {
-				emails = append(emails, email)
+			if email == "" {
+				continue
+			}
+			key := strings.ToLower(email)
+			if _, exists := seen[key]; exists {
+				continue
+			}
+			seen[key] = struct{}{}
+			emails = append(emails, email)
+			if len(emails) > maxPresenceQueryEmails {
+				JSONError(c, http.StatusBadRequest, "too many emails requested (max 50)")
+				return
 			}
 		}
 		if len(emails) == 0 {
 			emails = []string{claims.Email}
 		}
+	}
+
+	if h.presenceAuthorizer != nil {
+		otherEmails := make([]string, 0, len(emails))
+		for _, email := range emails {
+			if !strings.EqualFold(email, claims.Email) {
+				otherEmails = append(otherEmails, strings.ToLower(email))
+			}
+		}
+		if len(otherEmails) > 0 {
+			allowed, authErr := h.presenceAuthorizer(c.Request.Context(), claims.UserID, otherEmails)
+			if authErr != nil {
+				h.logger.Error().Err(authErr).Uint64("user_id", claims.UserID).Msg("failed to authorize presence query")
+				JSONError(c, http.StatusInternalServerError, "failed to fetch presence")
+				return
+			}
+			filtered := make([]string, 0, len(emails))
+			for _, email := range emails {
+				if strings.EqualFold(email, claims.Email) || allowed[strings.ToLower(email)] {
+					filtered = append(filtered, email)
+				}
+			}
+			emails = filtered
+		}
+	}
+
+	if len(emails) == 0 {
+		JSONSuccess(c, http.StatusOK, gin.H{"presence": []gin.H{}})
+		return
 	}
 
 	statuses, err := h.presence.GetStatuses(c.Request.Context(), emails)

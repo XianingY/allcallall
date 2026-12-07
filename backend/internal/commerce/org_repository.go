@@ -100,6 +100,12 @@ func (r *OrgRepository) TopUserUsage(ctx context.Context, userIDs []uint64, feat
 	if len(userIDs) == 0 {
 		return nil, nil
 	}
+	if limit <= 0 {
+		limit = 10
+	}
+	if limit > 100 {
+		limit = 100
+	}
 	var rows []models.UsageLedger
 	err := r.db.WithContext(ctx).
 		Where("user_id IN ? AND feature = ? AND period_key = ?", userIDs, feature, periodKey).

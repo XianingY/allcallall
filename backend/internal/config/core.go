@@ -5,6 +5,7 @@ import (
 	"strings"
 	"time"
 
+	"gopkg.in/yaml.v3"
 	gormlogger "gorm.io/gorm/logger"
 )
 
@@ -41,21 +42,39 @@ type MetricsConfig struct {
 	// 限制为仅 Prometheus 可达，而不需要给业务端点加鉴权。
 	Enabled bool `yaml:"enabled" env:"METRICS_LISTENER_ENABLED"`
 	// Addr 监听地址，默认 ":9090"。
-	Addr string `yaml:"addr" env:"METRICS_LISTENER_ADDR"`
+	Addr       string `yaml:"addr" env:"METRICS_LISTENER_ADDR"`
+	enabledSet bool
+}
+
+// UnmarshalYAML distinguishes an explicit `metrics.enabled: false` in YAML
+// from an omitted field so applyBaseDefaults preserves explicit opt-outs.
+func (m *MetricsConfig) UnmarshalYAML(value *yaml.Node) error {
+	type rawMetrics struct {
+		Enabled *bool  `yaml:"enabled"`
+		Addr    string `yaml:"addr"`
+	}
+	var raw rawMetrics
+	if err := value.Decode(&raw); err != nil {
+		return err
+	}
+	if raw.Enabled != nil {
+		m.Enabled = *raw.Enabled
+		m.enabledSet = true
+	}
+	m.Addr = raw.Addr
+	return nil
 }
 
 // PprofConfig 配置 Go runtime 诊断端点（net/http/pprof）。
 //
-// 与 metrics 同一安全模型：独立端口、默认不经过任何 Service/Ingress，
-// 集群内由 NetworkPolicy 显式放行；公网永远不可达。生产排障时可用
-// `go tool pprof http://<pod-ip>:6060/debug/pprof/{profile,heap,goroutine}`
-// 采样，诊断能力注册了却没有端口暴露，等于没有诊断能力。
+// 安全基线默认关闭且绑定回环地址（127.0.0.1:6060）；运维排障时通过
+// PPROF_LISTENER_ENABLED=true（必要时配合 PPROF_LISTENER_ADDR 与 NetworkPolicy）
+// 按需开启。
 // PprofConfig configures the Go runtime diagnostics listener (net/http/pprof).
 type PprofConfig struct {
-	// Enabled 开启后在独立端口暴露 /debug/pprof/*。端口独立于业务 API，
-	// 便于用 NetworkPolicy 限制为仅运维平面可达。
+	// Enabled 默认 false；开启后在独立端口暴露 /debug/pprof/*。
 	Enabled bool `yaml:"enabled" env:"PPROF_LISTENER_ENABLED"`
-	// Addr 监听地址，默认 ":6060"。
+	// Addr 监听地址，默认 "127.0.0.1:6060"。
 	Addr string `yaml:"addr" env:"PPROF_LISTENER_ADDR"`
 }
 
@@ -166,22 +185,17 @@ func (c *Config) applyBaseDefaults() {
 		c.Logging.Level = "info"
 	}
 
-	// Prometheus 抓取端点默认开启：指标注册了却没有任何端口暴露，等于没埋点。
-	if !c.Metrics.Enabled {
+	// Prometheus 抓取端点默认开启，但尊重 YAML 显式关闭（metrics.enabled: false）。
+	if !c.Metrics.enabledSet && !c.Metrics.Enabled {
 		c.Metrics.Enabled = true
 	}
 	if strings.TrimSpace(c.Metrics.Addr) == "" {
 		c.Metrics.Addr = ":9090"
 	}
 
-	// pprof 诊断端点同理默认开启：排障时若还要先改配置发布一轮，现场就
-	// 已经消失了。端口独立且默认不被 Service/Ingress/NetworkPolicy 放行，
-	// 不会因此暴露到集群外。
-	if !c.Pprof.Enabled {
-		c.Pprof.Enabled = true
-	}
+	// pprof 默认关闭并仅绑定回环地址，防止在非 K8s/宿主机/Docker 环境下意外暴露堆栈与内存。
 	if strings.TrimSpace(c.Pprof.Addr) == "" {
-		c.Pprof.Addr = ":6060"
+		c.Pprof.Addr = "127.0.0.1:6060"
 	}
 }
 

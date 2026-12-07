@@ -21,7 +21,12 @@ type ChatHub struct {
 	clients map[uint64]map[*chatClient]struct{}
 }
 
-const chatSendBufferSize = 256
+const (
+	chatSendBufferSize  = 256
+	chatMaxMessageBytes = 256 * 1024
+	chatPongWait        = 60 * time.Second
+	chatPingPeriod      = 25 * time.Second
+)
 
 // chatRedisEnvelope wraps a realtime event for cross-instance delivery. The
 // originating node id is included so a node can ignore its own publications
@@ -46,10 +51,27 @@ func chatChannel(userID uint64) string {
 const chatWriteDeadline = 10 * time.Second
 
 type chatClient struct {
-	userID uint64
-	orgID  uint64
-	conn   *websocket.Conn
-	send   chan []byte
+	userID    uint64
+	orgID     uint64
+	conn      *websocket.Conn
+	send      chan []byte
+	done      chan struct{}
+	cancel    context.CancelFunc
+	closeOnce sync.Once
+}
+
+func (c *chatClient) closeSignal() {
+	c.closeOnce.Do(func() {
+		if c.done != nil {
+			close(c.done)
+		}
+		if c.cancel != nil {
+			c.cancel()
+		}
+		if c.conn != nil {
+			_ = c.conn.Close()
+		}
+	})
 }
 
 // NewChatHub constructs a chat hub. When redis is non-nil the hub bridges
@@ -107,16 +129,31 @@ func (h *ChatHub) redisForwarder(ctx context.Context, sub *redis.PubSub) {
 }
 
 func (h *ChatHub) HandleConnection(ctx context.Context, userID, orgID uint64, conn *websocket.Conn, loadBacklog func() []RealtimeEventRecord) {
+	connCtx, cancel := context.WithCancel(ctx)
 	client := &chatClient{
 		userID: userID,
 		orgID:  orgID,
 		conn:   conn,
 		send:   make(chan []byte, chatSendBufferSize),
+		done:   make(chan struct{}),
+		cancel: cancel,
 	}
+	defer cancel()
+
+	// Bound inbound WebSocket frames and detect half-open connections via ping/pong.
+	conn.SetReadLimit(chatMaxMessageBytes)
+	if err := conn.SetReadDeadline(time.Now().Add(chatPongWait)); err != nil {
+		h.logger.Warn().Err(err).Uint64("user_id", userID).Msg("failed to set chat websocket read deadline")
+		return
+	}
+	conn.SetPongHandler(func(string) error {
+		return conn.SetReadDeadline(time.Now().Add(chatPongWait))
+	})
+
 	h.addClient(client)
 	defer h.removeClient(client)
 
-	go h.writeLoop(ctx, client)
+	go h.writeLoop(connCtx, client)
 	if loadBacklog != nil {
 		for _, event := range loadBacklog() {
 			body, err := marshalRealtimeEvent(event)
@@ -126,6 +163,8 @@ func (h *ChatHub) HandleConnection(ctx context.Context, userID, orgID uint64, co
 			}
 			select {
 			case client.send <- body:
+			case <-client.done:
+				return
 			default:
 				h.logger.Warn().Uint64("user_id", userID).Uint64("event_id", event.ID).Msg("dropping replay chat event due to slow client")
 			}
@@ -136,6 +175,7 @@ func (h *ChatHub) HandleConnection(ctx context.Context, userID, orgID uint64, co
 		if _, _, err := conn.ReadMessage(); err != nil {
 			return
 		}
+		_ = conn.SetReadDeadline(time.Now().Add(chatPongWait))
 	}
 }
 
@@ -167,6 +207,42 @@ func (h *ChatHub) PublishToUser(ctx context.Context, event RealtimeEventRecord) 
 	return nil
 }
 
+// Drain gracefully disconnects all active chat/room WebSocket connections
+// during shutdown so clients immediately observe the close and reconnect to
+// another healthy replica.
+func (h *ChatHub) Drain(reason string) int {
+	h.mu.Lock()
+	var clients []*chatClient
+	for _, set := range h.clients {
+		for client := range set {
+			clients = append(clients, client)
+		}
+	}
+	h.mu.Unlock()
+
+	payload, err := json.Marshal(map[string]any{
+		"event":    "server.draining",
+		"reason":   reason,
+		"retry_ms": 2000,
+	})
+	for _, client := range clients {
+		if err == nil {
+			select {
+			case client.send <- payload:
+			case <-client.done:
+			default:
+			}
+		}
+	}
+	for _, client := range clients {
+		h.removeClient(client)
+	}
+	if len(clients) > 0 {
+		h.logger.Info().Int("connections", len(clients)).Msg("drained chat websocket connections for shutdown")
+	}
+	return len(clients)
+}
+
 func (h *ChatHub) deliverLocal(userID, orgID uint64, body []byte) {
 	h.mu.RLock()
 	defer h.mu.RUnlock()
@@ -176,6 +252,7 @@ func (h *ChatHub) deliverLocal(userID, orgID uint64, body []byte) {
 		}
 		select {
 		case client.send <- body:
+		case <-client.done:
 		default:
 			h.logger.Warn().Uint64("user_id", userID).Msg("dropping chat event due to slow client")
 		}
@@ -204,20 +281,25 @@ func (h *ChatHub) addClient(client *chatClient) {
 
 func (h *ChatHub) removeClient(client *chatClient) {
 	h.mu.Lock()
-	defer h.mu.Unlock()
 	if set, ok := h.clients[client.userID]; ok {
 		delete(set, client)
 		if len(set) == 0 {
 			delete(h.clients, client.userID)
 		}
 	}
-	_ = client.conn.Close()
+	h.mu.Unlock()
+	client.closeSignal()
 }
 
 func (h *ChatHub) writeLoop(ctx context.Context, client *chatClient) {
+	ticker := time.NewTicker(chatPingPeriod)
+	defer ticker.Stop()
+
 	for {
 		select {
 		case <-ctx.Done():
+			return
+		case <-client.done:
 			return
 		case msg, ok := <-client.send:
 			if !ok {
@@ -228,6 +310,12 @@ func (h *ChatHub) writeLoop(ctx context.Context, client *chatClient) {
 			_ = client.conn.SetWriteDeadline(time.Now().Add(chatWriteDeadline))
 			if err := client.conn.WriteMessage(websocket.TextMessage, msg); err != nil {
 				h.logger.Debug().Err(err).Uint64("user_id", client.userID).Msg("chat websocket write failed")
+				return
+			}
+		case <-ticker.C:
+			_ = client.conn.SetWriteDeadline(time.Now().Add(chatWriteDeadline))
+			if err := client.conn.WriteMessage(websocket.PingMessage, nil); err != nil {
+				h.logger.Debug().Err(err).Uint64("user_id", client.userID).Msg("chat websocket ping failed")
 				return
 			}
 		}
