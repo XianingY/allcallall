@@ -220,19 +220,28 @@ func normalizeEventFilter(events []string) []string {
 }
 
 func (s *Store) MarkPublished(ctx context.Context, id uint64) error {
+	return s.MarkPublishedForWorker(ctx, id, "")
+}
+
+// MarkPublishedForWorker marks an outbox event as published. When workerID is
+// non-empty, the update is fenced on locked_by = workerID so a worker whose
+// lease was stolen cannot overwrite another worker's state transition.
+func (s *Store) MarkPublishedForWorker(ctx context.Context, id uint64, workerID string) error {
 	if id == 0 {
 		return errors.New("outbox id is required")
 	}
 	now := time.Now().UTC()
-	return s.db.WithContext(ctx).Model(&models.EventOutbox{}).
-		Where("id = ?", id).
-		Updates(map[string]any{
-			"status":       models.EventOutboxStatusPublished,
-			"published_at": now,
-			"locked_by":    "",
-			"locked_until": nil,
-			"updated_at":   now,
-		}).Error
+	q := s.db.WithContext(ctx).Model(&models.EventOutbox{}).Where("id = ?", id)
+	if workerID != "" {
+		q = q.Where("locked_by = ?", workerID)
+	}
+	return q.Updates(map[string]any{
+		"status":       models.EventOutboxStatusPublished,
+		"published_at": now,
+		"locked_by":    "",
+		"locked_until": nil,
+		"updated_at":   now,
+	}).Error
 }
 
 func (s *Store) MarkFailed(ctx context.Context, id uint64, cause error) error {
@@ -256,6 +265,11 @@ func (s *Store) MarkFailed(ctx context.Context, id uint64, cause error) error {
 }
 
 func (s *Store) MarkRetry(ctx context.Context, id uint64, cause error, availableAt time.Time) error {
+	return s.MarkRetryForWorker(ctx, id, "", cause, availableAt)
+}
+
+// MarkRetryForWorker schedules an event for retry, fenced on locked_by when workerID is set.
+func (s *Store) MarkRetryForWorker(ctx context.Context, id uint64, workerID string, cause error, availableAt time.Time) error {
 	if id == 0 {
 		return errors.New("outbox id is required")
 	}
@@ -263,17 +277,19 @@ func (s *Store) MarkRetry(ctx context.Context, id uint64, cause error, available
 	if cause != nil {
 		message = cause.Error()
 	}
-	return s.db.WithContext(ctx).Model(&models.EventOutbox{}).
-		Where("id = ?", id).
-		Updates(map[string]any{
-			"status":       models.EventOutboxStatusPending,
-			"last_error":   message,
-			"attempts":     gorm.Expr("attempts + 1"),
-			"available_at": availableAt,
-			"locked_by":    "",
-			"locked_until": nil,
-			"updated_at":   time.Now().UTC(),
-		}).Error
+	q := s.db.WithContext(ctx).Model(&models.EventOutbox{}).Where("id = ?", id)
+	if workerID != "" {
+		q = q.Where("locked_by = ?", workerID)
+	}
+	return q.Updates(map[string]any{
+		"status":       models.EventOutboxStatusPending,
+		"last_error":   message,
+		"attempts":     gorm.Expr("attempts + 1"),
+		"available_at": availableAt,
+		"locked_by":    "",
+		"locked_until": nil,
+		"updated_at":   time.Now().UTC(),
+	}).Error
 }
 
 // MarkDead 将事件转入死信终态：达到最大重试次数后仍失败时使用。死信事件不再被
@@ -281,6 +297,11 @@ func (s *Store) MarkRetry(ctx context.Context, id uint64, cause error, available
 // 但会保留 last_error 与 attempts 供审计与人工重放。
 // MarkDead moves an event into the dead-letter terminal state.
 func (s *Store) MarkDead(ctx context.Context, id uint64, cause error) error {
+	return s.MarkDeadForWorker(ctx, id, "", cause)
+}
+
+// MarkDeadForWorker moves an event to dead-letter, fenced on locked_by when workerID is set.
+func (s *Store) MarkDeadForWorker(ctx context.Context, id uint64, workerID string, cause error) error {
 	if id == 0 {
 		return errors.New("outbox id is required")
 	}
@@ -289,16 +310,18 @@ func (s *Store) MarkDead(ctx context.Context, id uint64, cause error) error {
 		message = cause.Error()
 	}
 	now := time.Now().UTC()
-	return s.db.WithContext(ctx).Model(&models.EventOutbox{}).
-		Where("id = ?", id).
-		Updates(map[string]any{
-			"status":       models.EventOutboxStatusDead,
-			"last_error":   message,
-			"attempts":     gorm.Expr("attempts + 1"),
-			"locked_by":    "",
-			"locked_until": nil,
-			"updated_at":   now,
-		}).Error
+	q := s.db.WithContext(ctx).Model(&models.EventOutbox{}).Where("id = ?", id)
+	if workerID != "" {
+		q = q.Where("locked_by = ?", workerID)
+	}
+	return q.Updates(map[string]any{
+		"status":       models.EventOutboxStatusDead,
+		"last_error":   message,
+		"attempts":     gorm.Expr("attempts + 1"),
+		"locked_by":    "",
+		"locked_until": nil,
+		"updated_at":   now,
+	}).Error
 }
 
 // CountDead 返回当前死信事件数量，供运维监控与积压告警使用。
@@ -331,13 +354,21 @@ func (s *Store) ListDead(ctx context.Context, limit int) ([]models.EventOutbox, 
 	return rows, nil
 }
 
-// ReleaseExpiredLeases releases events whose lease has expired
+// ReleaseExpiredLeases releases events whose lease has expired.
 func (s *Store) ReleaseExpiredLeases() (int64, error) {
-	result := s.db.Model(&models.EventOutbox{}).
-		Where("status = 'pending' AND locked_until IS NOT NULL AND locked_until < NOW()").
-		Updates(map[string]interface{}{
+	return s.ReleaseExpiredLeasesContext(context.Background())
+}
+
+// ReleaseExpiredLeasesContext releases events whose lease has expired using a
+// portable Go UTC timestamp (compatible with both MySQL and SQLite).
+func (s *Store) ReleaseExpiredLeasesContext(ctx context.Context) (int64, error) {
+	now := time.Now().UTC()
+	result := s.db.WithContext(ctx).Model(&models.EventOutbox{}).
+		Where("status = ? AND locked_until IS NOT NULL AND locked_until < ?", models.EventOutboxStatusPending, now).
+		Updates(map[string]any{
 			"locked_by":    "",
 			"locked_until": nil,
+			"updated_at":   now,
 		})
 
 	return result.RowsAffected, result.Error

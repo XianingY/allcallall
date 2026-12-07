@@ -45,7 +45,7 @@ func (c *ConversationCache) GetOrCreate(conversationID string, fn func() (interf
 	// Cache the result
 	data, err := json.Marshal(result)
 	if err != nil {
-		return result, nil // Return result even if caching fails
+		return result, nil //nolint:nilerr // cache write is best-effort; return computed result
 	}
 
 	c.redis.Set(context.Background(), key, string(data), c.ttl)

@@ -35,6 +35,11 @@ linters:
     # Wrapped-error correctness; sentinel and typed errors are matched with
     # errors.Is/As and wrapping preserves the full chain.
     - errorlint
+    # Returning nil when err != nil is almost always a dropped error bug.
+    - nilerr
+    # Ensure database/sql rows and statements are always closed and rows.Err checked.
+    - sqlclosecheck
+    - rowserrcheck
 
   settings:
     govet:

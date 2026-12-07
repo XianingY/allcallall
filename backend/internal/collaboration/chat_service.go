@@ -5,6 +5,8 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"mime"
+	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
@@ -374,6 +376,7 @@ func (s *Service) SaveConversationAttachment(ctx context.Context, organizationID
 	if written > maxAttachmentBytes {
 		return nil, fmt.Errorf("attachment exceeds %d bytes", maxAttachmentBytes)
 	}
+	contentType = safeAttachmentContentType(tmpPath, contentType)
 	objectKey := fmt.Sprintf("attachments/org-%d/conversation-%d/%d-%s", organizationID, conversationID, time.Now().UnixNano(), fileName)
 	stored, err := s.storage.SaveFile(ctx, tmpPath, objectKey, contentType)
 	if err != nil {
@@ -472,4 +475,48 @@ func attachmentDownloadURL(id uint64) string {
 	// instead of reaching the endpoint. Matches recording_service's
 	// /api/v1/recordings/... form.
 	return fmt.Sprintf("/api/v1/attachments/%d/download", id)
+}
+
+// safeAttachmentContentType sniffs the first 512 bytes of an uploaded file and
+// neutralizes active/scriptable media types (HTML, SVG, XML, JS) to
+// application/octet-stream so stored attachments cannot trigger XSS if opened.
+func safeAttachmentContentType(path, declared string) string {
+	f, err := os.Open(path) // #nosec G304 -- path comes from os.CreateTemp in the same function
+	if err != nil {
+		return neutralizeActiveContentType(declared)
+	}
+	defer func() { _ = f.Close() }()
+	buf := make([]byte, 512)
+	n, _ := f.Read(buf)
+	detected := http.DetectContentType(buf[:n])
+	// If the caller sent a specific non-active type (e.g. application/pdf) and
+	// DetectContentType only saw generic octet-stream/plain text, preserve safe
+	// declared types; otherwise trust the sniffed type, always blocking active types.
+	chosen := detected
+	if mediaType, _, err := mime.ParseMediaType(strings.TrimSpace(declared)); err == nil && mediaType != "" {
+		if strings.HasPrefix(detected, "application/octet-stream") || strings.HasPrefix(detected, "text/plain") {
+			chosen = mediaType
+		}
+	}
+	return neutralizeActiveContentType(chosen)
+}
+
+func neutralizeActiveContentType(raw string) string {
+	mediaType, _, err := mime.ParseMediaType(strings.TrimSpace(raw))
+	if err != nil || mediaType == "" {
+		return "application/octet-stream"
+	}
+	switch strings.ToLower(mediaType) {
+	case "text/html",
+		"application/xhtml+xml",
+		"image/svg+xml",
+		"text/javascript",
+		"application/javascript",
+		"application/x-javascript",
+		"text/xml",
+		"application/xml":
+		return "application/octet-stream"
+	default:
+		return strings.ToLower(mediaType)
+	}
 }

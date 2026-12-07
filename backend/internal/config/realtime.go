@@ -140,7 +140,7 @@ func (c *Config) applyRealtimeDefaults() error {
 	return nil
 }
 
-func (c *Config) applyConnectionGatewayDefaults() {
+func (c *Config) applyConnectionGatewayDefaults() error {
 	if c.ConnectionGateway.HeartbeatSec <= 0 {
 		c.ConnectionGateway.HeartbeatSec = 10
 	}
@@ -162,7 +162,7 @@ func (c *Config) applyConnectionGatewayDefaults() {
 	}
 
 	if enabled, ok, err := parseBoolEnv("CONNECTION_GATEWAY_ENABLED"); err != nil {
-		return
+		return err
 	} else if ok {
 		c.ConnectionGateway.Enabled = enabled
 	}
@@ -173,18 +173,19 @@ func (c *Config) applyConnectionGatewayDefaults() {
 		c.ConnectionGateway.AdvertiseAddr = v
 	}
 	if v, ok, err := parseIntEnv("CONNECTION_GATEWAY_HEARTBEAT_SEC"); err != nil {
-		return
+		return err
 	} else if ok {
 		c.ConnectionGateway.HeartbeatSec = v
 	}
 	if v, ok, err := parseIntEnv("CONNECTION_GATEWAY_NODE_TTL_SEC"); err != nil {
-		return
+		return err
 	} else if ok {
 		c.ConnectionGateway.NodeTTLSec = v
 	}
 	if v, ok, err := parseIntEnv("CONNECTION_GATEWAY_HASH_REPLICAS"); err != nil {
-		return
+		return err
 	} else if ok {
 		c.ConnectionGateway.HashReplicas = v
 	}
+	return nil
 }

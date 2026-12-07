@@ -164,8 +164,12 @@ func (c *Config) postProcess() error {
 		return errors.New("config: jwt.secret must not be empty")
 	}
 
-	c.applyConnectionGatewayDefaults()
-	c.applyEventsDefaults()
+	if err := c.applyConnectionGatewayDefaults(); err != nil {
+		return err
+	}
+	if err := c.applyEventsDefaults(); err != nil {
+		return err
+	}
 	if err := c.applyPrivacyDefaults(); err != nil {
 		return err
 	}

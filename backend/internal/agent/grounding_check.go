@@ -2,23 +2,8 @@ package agent
 
 import (
 	"strings"
-	"sync"
-	"unicode/utf8"
-
-	"github.com/wangbin/jiebago"
+	"unicode"
 )
-
-var (
-	seg     jiebago.Segmenter
-	segInit sync.Once
-)
-
-func initSegmenter() {
-	segInit.Do(func() {
-		// Attempt to load the dictionary. If it fails, it will still work but with less accuracy.
-		_ = seg.LoadDictionary("../../configs/dict.txt") // relative to execution dir or root? Better to use absolute or relative to working dir.
-	})
-}
 
 type GroundingCheckResponse struct {
 	Grounded          bool     `json:"grounded"`
@@ -26,17 +11,17 @@ type GroundingCheckResponse struct {
 	Coverage          float64  `json:"coverage"`
 }
 
-func checkGrounding(answer string, citations []RetrievedContextChunk) GroundingCheckResponse {
-	initSegmenter()
+var groundingStopwords = map[string]struct{}{
+	"的": {}, "了": {}, "是": {}, "在": {}, "我": {}, "有": {}, "和": {},
+	"就": {}, "不": {}, "人": {}, "都": {}, "一": {}, "一个": {}, "上": {},
+	"也": {}, "很": {}, "到": {}, "说": {}, "要": {}, "去": {}, "你": {},
+	"会": {}, "着": {}, "没有": {}, "看": {}, "好": {}, "自己": {}, "这": {},
+	"a": {}, "an": {}, "the": {}, "and": {}, "or": {}, "of": {}, "to": {},
+	"in": {}, "on": {}, "for": {}, "is": {}, "are": {}, "be": {}, "with": {},
+}
 
-	tokensCh := seg.CutForSearch(answer, true)
-	var tokens []string
-	for token := range tokensCh {
-		token = strings.TrimSpace(token)
-		if len(token) > 0 && !isStopword(token) {
-			tokens = append(tokens, strings.ToLower(token))
-		}
-	}
+func checkGrounding(answer string, citations []RetrievedContextChunk) GroundingCheckResponse {
+	tokens := tokenizeGroundingText(answer)
 
 	var evidenceBuilder strings.Builder
 	for _, chunk := range citations {
@@ -75,21 +60,67 @@ func checkGrounding(answer string, citations []RetrievedContextChunk) GroundingC
 	}
 }
 
-func isStopword(token string) bool {
-	stopwords := map[string]bool{
-		"的": true, "了": true, "是": true, "在": true, "我": true, "有": true, "和": true,
-		"就": true, "不": true, "人": true, "都": true, "一": true, "一个": true, "上": true,
-		"也": true, "很": true, "到": true, "说": true, "要": true, "去": true, "你": true,
-		"会": true, "着": true, "没有": true, "看": true, "好": true, "自己": true, "这": true,
-	}
-	if stopwords[token] {
-		return true
-	}
-	if utf8.RuneCountInString(token) == 1 {
-		r, _ := utf8.DecodeRuneInString(token)
-		if r < 128 && (r < 'a' || r > 'z') && (r < 'A' || r > 'Z') && (r < '0' || r > '9') {
-			return true
+// tokenizeGroundingText extracts ASCII/Unicode words and CJK bigrams/unigrams
+// without requiring an external dictionary file on disk.
+func tokenizeGroundingText(input string) []string {
+	var tokens []string
+	var word strings.Builder
+	var cjk []rune
+
+	emit := func(tok string) {
+		tok = strings.ToLower(strings.TrimSpace(tok))
+		if tok == "" || isStopword(tok) {
+			return
 		}
+		tokens = append(tokens, tok)
+	}
+	flushWord := func() {
+		if word.Len() > 0 {
+			emit(word.String())
+			word.Reset()
+		}
+	}
+	flushCJK := func() {
+		if len(cjk) == 0 {
+			return
+		}
+		if len(cjk) == 1 {
+			emit(string(cjk))
+		} else {
+			for i := 0; i+2 <= len(cjk); i++ {
+				emit(string(cjk[i : i+2]))
+			}
+		}
+		cjk = cjk[:0]
+	}
+
+	for _, r := range input {
+		if isGroundingCJKRune(r) {
+			flushWord()
+			cjk = append(cjk, r)
+			continue
+		}
+		flushCJK()
+		if unicode.IsLetter(r) || unicode.IsDigit(r) {
+			word.WriteRune(unicode.ToLower(r))
+			continue
+		}
+		flushWord()
+	}
+	flushWord()
+	flushCJK()
+	return tokens
+}
+
+func isGroundingCJKRune(r rune) bool {
+	return (r >= 0x3400 && r <= 0x4DBF) ||
+		(r >= 0x4E00 && r <= 0x9FFF) ||
+		(r >= 0xF900 && r <= 0xFAFF)
+}
+
+func isStopword(token string) bool {
+	if _, ok := groundingStopwords[token]; ok {
+		return true
 	}
 	return false
 }

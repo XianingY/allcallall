@@ -483,15 +483,19 @@ func (p *Processor) processEventOutcome(ctx context.Context, row models.EventOut
 			"outbox_id":      strconv.FormatUint(row.ID, 10),
 		})
 
-		handlerErr = p.runWithLeaseRefresh(handlerCtx, row, func(runCtx context.Context) error {
+		handlerErr = p.runWithLeaseRefresh(handlerCtx, row, func(runCtx context.Context) (err error) {
 			cur := p.currentConcurrency.Add(1)
 			observeConcurrency(1, cur)
 			metrics.SetOutboxInflight(metricScope.workClass, int(cur))
-			err := handler(runCtx, row)
-			cur = p.currentConcurrency.Add(-1)
-			observeConcurrency(-1, cur)
-			metrics.SetOutboxInflight(metricScope.workClass, int(cur))
-			return err
+			defer func() {
+				if r := recover(); r != nil {
+					err = fmt.Errorf("outbox handler panicked: %v", r)
+				}
+				cur := p.currentConcurrency.Add(-1)
+				observeConcurrency(-1, cur)
+				metrics.SetOutboxInflight(metricScope.workClass, int(cur))
+			}()
+			return handler(runCtx, row)
 		})
 
 		span.End(handlerErr)
@@ -630,7 +634,7 @@ func (p *Processor) persistPublished(ctx context.Context, results []eventResult,
 		return
 	}
 	if len(results) == 1 {
-		if err := p.store.MarkPublished(ctx, results[0].row.ID); err != nil {
+		if err := p.store.MarkPublishedForWorker(ctx, results[0].row.ID, p.workerID); err != nil {
 			batchResult.Errors = append(batchResult.Errors, err)
 		} else {
 			batchResult.Succeeded++
@@ -644,7 +648,7 @@ func (p *Processor) persistPublished(ctx context.Context, results []eventResult,
 	mismatched, err := p.store.MarkPublishedBatch(ctx, ids, p.workerID)
 	if err != nil {
 		for _, r := range results {
-			if perErr := p.store.MarkPublished(ctx, r.row.ID); perErr != nil {
+			if perErr := p.store.MarkPublishedForWorker(ctx, r.row.ID, p.workerID); perErr != nil {
 				batchResult.Errors = append(batchResult.Errors, perErr)
 			} else {
 				batchResult.Succeeded++
@@ -654,7 +658,7 @@ func (p *Processor) persistPublished(ctx context.Context, results []eventResult,
 	}
 	batchResult.Succeeded += len(ids) - len(mismatched)
 	for _, id := range mismatched {
-		if perErr := p.store.MarkPublished(ctx, id); perErr != nil {
+		if perErr := p.store.MarkPublishedForWorker(ctx, id, p.workerID); perErr != nil {
 			p.incFinalStateError("published")
 			batchResult.Errors = append(batchResult.Errors, perErr)
 		} else {
@@ -690,7 +694,7 @@ func (p *Processor) persistRetried(ctx context.Context, results []eventResult, b
 	}
 	for _, g := range groups {
 		if len(g.ids) == 1 {
-			if err := p.store.MarkRetry(ctx, g.ids[0], errors.New(g.errMsg), g.availableAt); err != nil {
+			if err := p.store.MarkRetryForWorker(ctx, g.ids[0], p.workerID, errors.New(g.errMsg), g.availableAt); err != nil {
 				batchResult.Errors = append(batchResult.Errors, err)
 			} else {
 				batchResult.Retried++
@@ -700,7 +704,7 @@ func (p *Processor) persistRetried(ctx context.Context, results []eventResult, b
 		mismatched, err := p.store.MarkRetryBatch(ctx, g.ids, p.workerID, errors.New(g.errMsg), g.availableAt)
 		if err != nil {
 			for _, id := range g.ids {
-				if perErr := p.store.MarkRetry(ctx, id, errors.New(g.errMsg), g.availableAt); perErr != nil {
+				if perErr := p.store.MarkRetryForWorker(ctx, id, p.workerID, errors.New(g.errMsg), g.availableAt); perErr != nil {
 					batchResult.Errors = append(batchResult.Errors, perErr)
 				} else {
 					batchResult.Retried++
@@ -710,7 +714,7 @@ func (p *Processor) persistRetried(ctx context.Context, results []eventResult, b
 		}
 		batchResult.Retried += len(g.ids) - len(mismatched)
 		for _, id := range mismatched {
-			if perErr := p.store.MarkRetry(ctx, id, errors.New(g.errMsg), g.availableAt); perErr != nil {
+			if perErr := p.store.MarkRetryForWorker(ctx, id, p.workerID, errors.New(g.errMsg), g.availableAt); perErr != nil {
 				p.incFinalStateError("retry")
 				batchResult.Errors = append(batchResult.Errors, perErr)
 			} else {
@@ -744,7 +748,7 @@ func (p *Processor) persistDead(ctx context.Context, results []eventResult, batc
 	}
 	for _, g := range groups {
 		if len(g.ids) == 1 {
-			if err := p.store.MarkDead(ctx, g.ids[0], errors.New(g.errMsg)); err != nil {
+			if err := p.store.MarkDeadForWorker(ctx, g.ids[0], p.workerID, errors.New(g.errMsg)); err != nil {
 				batchResult.Errors = append(batchResult.Errors, err)
 			} else {
 				batchResult.Dead++
@@ -754,7 +758,7 @@ func (p *Processor) persistDead(ctx context.Context, results []eventResult, batc
 		mismatched, err := p.store.MarkDeadBatch(ctx, g.ids, p.workerID, errors.New(g.errMsg))
 		if err != nil {
 			for _, id := range g.ids {
-				if perErr := p.store.MarkDead(ctx, id, errors.New(g.errMsg)); perErr != nil {
+				if perErr := p.store.MarkDeadForWorker(ctx, id, p.workerID, errors.New(g.errMsg)); perErr != nil {
 					batchResult.Errors = append(batchResult.Errors, perErr)
 				} else {
 					batchResult.Dead++
@@ -764,7 +768,7 @@ func (p *Processor) persistDead(ctx context.Context, results []eventResult, batc
 		}
 		batchResult.Dead += len(g.ids) - len(mismatched)
 		for _, id := range mismatched {
-			if perErr := p.store.MarkDead(ctx, id, errors.New(g.errMsg)); perErr != nil {
+			if perErr := p.store.MarkDeadForWorker(ctx, id, p.workerID, errors.New(g.errMsg)); perErr != nil {
 				p.incFinalStateError("dead")
 				batchResult.Errors = append(batchResult.Errors, perErr)
 			} else {
@@ -881,15 +885,22 @@ func (p *Processor) processEvent(ctx context.Context, row models.EventOutbox) (o
 			"outbox_id":      strconv.FormatUint(row.ID, 10),
 		})
 		metrics.SetOutboxInflight(metricScope.workClass, 1)
-		handlerErr = handler(handlerCtx, row)
-		metrics.SetOutboxInflight(metricScope.workClass, 0)
+		handlerErr = func() (retErr error) {
+			defer func() {
+				if r := recover(); r != nil {
+					retErr = fmt.Errorf("outbox handler panicked: %v", r)
+				}
+				metrics.SetOutboxInflight(metricScope.workClass, 0)
+			}()
+			return handler(handlerCtx, row)
+		}()
 		span.End(handlerErr)
 	}
 	if handlerErr == nil {
 		if p.metrics != nil {
 			p.metrics.Inc("outbox_publish_total")
 		}
-		if err := p.store.MarkPublished(ctx, row.ID); err != nil {
+		if err := p.store.MarkPublishedForWorker(ctx, row.ID, p.workerID); err != nil {
 			return outcomePublished, err
 		}
 		return outcomePublished, nil
@@ -917,7 +928,7 @@ func (p *Processor) processEvent(ctx context.Context, row models.EventOutbox) (o
 					Msg("failed to emit outbox dead-letter alert")
 			}
 		}
-		if err := p.store.MarkDead(ctx, row.ID, handlerErr); err != nil {
+		if err := p.store.MarkDeadForWorker(ctx, row.ID, p.workerID, handlerErr); err != nil {
 			return outcomeDead, err
 		}
 		return outcomeDead, nil
@@ -925,7 +936,7 @@ func (p *Processor) processEvent(ctx context.Context, row models.EventOutbox) (o
 	if p.metrics != nil {
 		p.metrics.Inc("outbox_publish_retry_total")
 	}
-	if err := p.store.MarkRetry(ctx, row.ID, handlerErr, time.Now().UTC().Add(p.retryDelay)); err != nil {
+	if err := p.store.MarkRetryForWorker(ctx, row.ID, p.workerID, handlerErr, time.Now().UTC().Add(p.retryDelay)); err != nil {
 		return outcomeRetried, err
 	}
 	return outcomeRetried, nil

@@ -35,9 +35,15 @@ sets, column widths).
 
 ## What this means in practice
 
-- **Adding a column or table for MySQL**: change the struct in
-  `internal/models/`. AutoMigrate applies it on the next start. There is no SQL
-  file to write.
+- **Adding a column, index, or table for MySQL**: you MUST do **both**:
+  1. Update the corresponding GORM struct in `internal/models/` (for fresh
+     bootstrap installs and SQLite tests), **and**
+  2. Add a numbered MySQL-compatible up/down migration pair (`000022_<desc>.up.sql`
+     and `000022_<desc>.down.sql`) and bump `currentSchemaVersion` in
+     `internal/runtime/migrations.go` (plus the assertion in `migrations_test.go`).
+     Existing deployments **do not run `AutoMigrate`** — only `migration.Up()` runs
+     when the `users` table already exists, so struct-only changes will silently
+     break production upgrades.
 - **Do not run golang-migrate from zero against a MySQL deployment.** Use the
 service migration path, which bootstraps fresh databases with AutoMigrate and
 then advances existing, versioned databases through `000015` onward.

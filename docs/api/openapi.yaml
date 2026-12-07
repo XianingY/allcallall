@@ -1201,6 +1201,517 @@ paths:
         '200':
           description: Deal activity feed.
           content: { application/json: { schema: { type: object, required: [activities], properties: { activities: { type: array, items: { $ref: '#/components/schemas/DealActivity' } } } } } }
+  /app/version-check:
+    get:
+      security: []
+      operationId: checkAppVersion
+      parameters:
+        - { name: platform, in: query, required: true, schema: { type: string, enum: [ios, android] } }
+        - { name: version, in: query, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: Mobile build support policy status.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [platform, current_version, update_required, update_allowed, policy_configured, force_update]
+                properties:
+                  platform: { type: string }
+                  current_version: { type: string }
+                  min_supported_version: { type: string }
+                  latest_version: { type: string }
+                  update_required: { type: boolean }
+                  update_allowed: { type: boolean }
+                  policy_configured: { type: boolean }
+                  force_update: { type: boolean }
+                  message: { type: string }
+  /users/presence/state:
+    post:
+      operationId: setPresenceState
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [state]
+              properties:
+                state: { type: string, enum: [online, offline, away, busy, dnd] }
+                custom_message: { type: string }
+      responses: { '200': { $ref: '#/components/responses/Success' } }
+  /billing/revenuecat/webhook:
+    post:
+      security: []
+      operationId: receiveRevenueCatWebhook
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, additionalProperties: true } } }
+      responses: { '200': { $ref: '#/components/responses/Success' } }
+  /org/plan:
+    get:
+      operationId: getOrgPlan
+      responses:
+        '200':
+          description: Current organization plan and feature usage snapshot (owner/admin only).
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [organization_id, features]
+                properties:
+                  organization_id: { type: integer, format: int64 }
+                  features: { type: array, items: { type: object, additionalProperties: true } }
+        '403': { $ref: '#/components/responses/Error' }
+  /org/usage:
+    get:
+      operationId: getOrgUsage
+      parameters:
+        - { name: period, in: query, required: false, schema: { type: string } }
+        - { name: feature, in: query, required: false, schema: { type: string } }
+        - { name: top, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 100 } }
+      responses:
+        '200':
+          description: Organization usage breakdown, trends, and top users (owner/admin only).
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [organization_id, period, member_count, features]
+                properties:
+                  organization_id: { type: integer, format: int64 }
+                  period: { type: string }
+                  member_count: { type: integer }
+                  features: { type: array, items: { type: object, additionalProperties: true } }
+                  top_users: { type: array, items: { type: object, additionalProperties: true } }
+                  trend: { type: array, items: { type: object, additionalProperties: true } }
+        '403': { $ref: '#/components/responses/Error' }
+  /org/invoices/{invoiceNo}:
+    get:
+      operationId: getOrgInvoice
+      parameters:
+        - { name: invoiceNo, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: Organization invoice with line items (owner/admin only).
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [invoice, lines]
+                properties:
+                  invoice: { type: object, additionalProperties: true }
+                  lines: { type: array, items: { type: object, additionalProperties: true } }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+  /organizations/{organizationId}/members:
+    get:
+      operationId: listOrganizationMembers
+      parameters:
+        - { name: organizationId, in: path, required: true, schema: { type: integer, format: int64 } }
+      responses:
+        '200':
+          description: Organization members.
+          content: { application/json: { schema: { type: object, required: [members], properties: { members: { type: array, items: { type: object, additionalProperties: true } } } } } }
+  /organizations/{organizationId}/members/{userId}:
+    patch:
+      operationId: updateOrganizationMember
+      parameters:
+        - { name: organizationId, in: path, required: true, schema: { type: integer, format: int64 } }
+        - { name: userId, in: path, required: true, schema: { type: integer, format: int64 } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, properties: { role: { type: string } } } } }
+      responses: { '200': { $ref: '#/components/responses/Success' } }
+    delete:
+      operationId: removeOrganizationMember
+      parameters:
+        - { name: organizationId, in: path, required: true, schema: { type: integer, format: int64 } }
+        - { name: userId, in: path, required: true, schema: { type: integer, format: int64 } }
+      responses: { '200': { $ref: '#/components/responses/Success' } }
+  /organizations/{organizationId}/invites:
+    get:
+      operationId: listOrganizationInvites
+      parameters:
+        - { name: organizationId, in: path, required: true, schema: { type: integer, format: int64 } }
+      responses:
+        '200':
+          description: Organization invitations.
+          content: { application/json: { schema: { type: object, required: [invites], properties: { invites: { type: array, items: { type: object, additionalProperties: true } } } } } }
+    post:
+      operationId: createOrganizationInvite
+      parameters:
+        - { name: organizationId, in: path, required: true, schema: { type: integer, format: int64 } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email]
+              properties:
+                email: { type: string, format: email }
+                role: { type: string }
+                team_id: { type: integer, format: int64 }
+      responses:
+        '201':
+          description: Organization invitation created.
+          content: { application/json: { schema: { type: object, additionalProperties: true } } }
+  /organizations/{organizationId}/invites/{inviteId}/resend:
+    post:
+      operationId: resendOrganizationInvite
+      parameters:
+        - { name: organizationId, in: path, required: true, schema: { type: integer, format: int64 } }
+        - { name: inviteId, in: path, required: true, schema: { type: integer, format: int64 } }
+      responses: { '200': { $ref: '#/components/responses/Success' } }
+  /organizations/{organizationId}/invites/{inviteId}:
+    delete:
+      operationId: revokeOrganizationInvite
+      parameters:
+        - { name: organizationId, in: path, required: true, schema: { type: integer, format: int64 } }
+        - { name: inviteId, in: path, required: true, schema: { type: integer, format: int64 } }
+      responses: { '200': { $ref: '#/components/responses/Success' } }
+  /organizations/{organizationId}/teams:
+    get:
+      operationId: listOrganizationTeams
+      parameters:
+        - { name: organizationId, in: path, required: true, schema: { type: integer, format: int64 } }
+      responses:
+        '200':
+          description: Organization teams.
+          content: { application/json: { schema: { type: object, required: [teams], properties: { teams: { type: array, items: { type: object, additionalProperties: true } } } } } }
+    post:
+      operationId: createOrganizationTeam
+      parameters:
+        - { name: organizationId, in: path, required: true, schema: { type: integer, format: int64 } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [name], properties: { name: { type: string }, description: { type: string } } } } }
+      responses:
+        '201':
+          description: Team created.
+          content: { application/json: { schema: { type: object, additionalProperties: true } } }
+  /organizations/{organizationId}/teams/{teamId}:
+    patch:
+      operationId: updateOrganizationTeam
+      parameters:
+        - { name: organizationId, in: path, required: true, schema: { type: integer, format: int64 } }
+        - { name: teamId, in: path, required: true, schema: { type: integer, format: int64 } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, properties: { name: { type: string }, description: { type: string } } } } }
+      responses: { '200': { $ref: '#/components/responses/Success' } }
+    delete:
+      operationId: deleteOrganizationTeam
+      parameters:
+        - { name: organizationId, in: path, required: true, schema: { type: integer, format: int64 } }
+        - { name: teamId, in: path, required: true, schema: { type: integer, format: int64 } }
+      responses: { '200': { $ref: '#/components/responses/Success' } }
+  /organizations/{organizationId}/teams/{teamId}/members:
+    post:
+      operationId: addTeamMember
+      parameters:
+        - { name: organizationId, in: path, required: true, schema: { type: integer, format: int64 } }
+        - { name: teamId, in: path, required: true, schema: { type: integer, format: int64 } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [user_id], properties: { user_id: { type: integer, format: int64 } } } } }
+      responses: { '201': { $ref: '#/components/responses/Success' } }
+  /organizations/{organizationId}/teams/{teamId}/members/{userId}:
+    delete:
+      operationId: removeTeamMember
+      parameters:
+        - { name: organizationId, in: path, required: true, schema: { type: integer, format: int64 } }
+        - { name: teamId, in: path, required: true, schema: { type: integer, format: int64 } }
+        - { name: userId, in: path, required: true, schema: { type: integer, format: int64 } }
+      responses: { '200': { $ref: '#/components/responses/Success' } }
+  /organizations/{organizationId}/audit-events:
+    get:
+      operationId: listOrganizationAuditEvents
+      parameters:
+        - { name: organizationId, in: path, required: true, schema: { type: integer, format: int64 } }
+        - { name: limit, in: query, required: false, schema: { type: integer } }
+      responses:
+        '200':
+          description: Organization audit events.
+          content: { application/json: { schema: { type: object, required: [events], properties: { events: { type: array, items: { type: object, additionalProperties: true } } } } } }
+  /organizations/{organizationId}/users/{userId}/messages/erase:
+    post:
+      operationId: eraseUserMessages
+      parameters:
+        - { name: organizationId, in: path, required: true, schema: { type: integer, format: int64 } }
+        - { name: userId, in: path, required: true, schema: { type: integer, format: int64 } }
+      responses: { '200': { $ref: '#/components/responses/Success' } }
+  /organizations/{organizationId}/messages/erase:
+    post:
+      operationId: eraseOrganizationMessages
+      parameters:
+        - { name: organizationId, in: path, required: true, schema: { type: integer, format: int64 } }
+      responses: { '200': { $ref: '#/components/responses/Success' } }
+  /conversations/{conversationId}/pins:
+    get:
+      operationId: listPinnedMessages
+      parameters:
+        - { name: conversationId, in: path, required: true, schema: { type: integer, format: int64 } }
+      responses:
+        '200':
+          description: Pinned messages in the conversation.
+          content: { application/json: { schema: { type: object, required: [messages], properties: { messages: { type: array, items: { $ref: '#/components/schemas/Message' } } } } } }
+  /conversations/{conversationId}/messages/{messageId}/pin:
+    post:
+      operationId: pinMessage
+      parameters:
+        - { name: conversationId, in: path, required: true, schema: { type: integer, format: int64 } }
+        - { name: messageId, in: path, required: true, schema: { type: integer, format: int64 } }
+      responses:
+        '200':
+          description: Pinned message.
+          content: { application/json: { schema: { type: object, required: [message], properties: { message: { $ref: '#/components/schemas/Message' } } } } }
+    delete:
+      operationId: unpinMessage
+      parameters:
+        - { name: conversationId, in: path, required: true, schema: { type: integer, format: int64 } }
+        - { name: messageId, in: path, required: true, schema: { type: integer, format: int64 } }
+      responses:
+        '200':
+          description: Unpinned message.
+          content: { application/json: { schema: { type: object, required: [message], properties: { message: { $ref: '#/components/schemas/Message' } } } } }
+  /conversations/{conversationId}/messages/{messageId}/reactions:
+    post:
+      operationId: addMessageReaction
+      parameters:
+        - { name: conversationId, in: path, required: true, schema: { type: integer, format: int64 } }
+        - { name: messageId, in: path, required: true, schema: { type: integer, format: int64 } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [emoji], properties: { emoji: { type: string } } } } }
+      responses:
+        '200':
+          description: Message with updated reactions.
+          content: { application/json: { schema: { type: object, required: [message], properties: { message: { $ref: '#/components/schemas/Message' } } } } }
+  /conversations/{conversationId}/messages/{messageId}/reactions/{emoji}:
+    delete:
+      operationId: removeMessageReaction
+      parameters:
+        - { name: conversationId, in: path, required: true, schema: { type: integer, format: int64 } }
+        - { name: messageId, in: path, required: true, schema: { type: integer, format: int64 } }
+        - { name: emoji, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: Message with updated reactions.
+          content: { application/json: { schema: { type: object, required: [message], properties: { message: { $ref: '#/components/schemas/Message' } } } } }
+  /conversations/{conversationId}/typing:
+    post:
+      operationId: sendTypingEvent
+      parameters:
+        - { name: conversationId, in: path, required: true, schema: { type: integer, format: int64 } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, properties: { typing: { type: boolean } } } } }
+      responses: { '200': { $ref: '#/components/responses/Success' } }
+  /search/messages:
+    get:
+      operationId: searchMessages
+      parameters:
+        - { name: q, in: query, required: true, schema: { type: string } }
+        - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 50 } }
+      responses:
+        '200':
+          description: Matching messages visible to the caller.
+          content: { application/json: { schema: { type: object, required: [results], properties: { results: { type: array, items: { type: object, additionalProperties: true } } } } } }
+  /rooms/{roomId}/renegotiate:
+    post:
+      operationId: renegotiateRoom
+      parameters:
+        - { name: roomId, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [sdp], properties: { sdp: { type: string } } } } }
+      responses: { '200': { $ref: '#/components/responses/Success' } }
+  /agent/runs/{runId}/events/stream:
+    get:
+      operationId: streamAgentRunEvents
+      parameters:
+        - { name: runId, in: path, required: true, schema: { type: integer, format: int64 } }
+        - { name: timeout_ms, in: query, required: false, schema: { type: integer } }
+      responses:
+        '200':
+          description: Server-Sent Events stream of agent run events and tokens.
+          content: { text/event-stream: { schema: { type: string } } }
+  /tasks:
+    get:
+      operationId: listWeeklyTasks
+      responses:
+        '200':
+          description: Weekly tasks owned by the caller.
+          content: { application/json: { schema: { type: object, required: [tasks], properties: { tasks: { type: array, items: { type: object, additionalProperties: true } } } } } }
+    post:
+      operationId: createWeeklyTask
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [title, weekdays]
+              properties:
+                title: { type: string }
+                description: { type: string }
+                org_id: { type: integer, format: int64 }
+                timezone: { type: string }
+                weekdays: { type: array, items: { type: integer, minimum: 0, maximum: 6 } }
+                run_time_of_day: { type: string }
+                interval_weeks: { type: integer, minimum: 1 }
+                max_failures: { type: integer, minimum: 1 }
+      responses:
+        '201':
+          description: Weekly task created.
+          content: { application/json: { schema: { type: object, required: [task], properties: { task: { type: object, additionalProperties: true } } } } }
+  /tasks/{taskId}:
+    get:
+      operationId: getWeeklyTask
+      parameters:
+        - { name: taskId, in: path, required: true, schema: { type: integer, format: int64 } }
+      responses:
+        '200':
+          description: Weekly task detail.
+          content: { application/json: { schema: { type: object, required: [task], properties: { task: { type: object, additionalProperties: true } } } } }
+  /tasks/{taskId}/pause:
+    post:
+      operationId: pauseWeeklyTask
+      parameters:
+        - { name: taskId, in: path, required: true, schema: { type: integer, format: int64 } }
+      responses: { '200': { $ref: '#/components/responses/Success' } }
+  /tasks/{taskId}/resume:
+    post:
+      operationId: resumeWeeklyTask
+      parameters:
+        - { name: taskId, in: path, required: true, schema: { type: integer, format: int64 } }
+      responses: { '200': { $ref: '#/components/responses/Success' } }
+  /tasks/{taskId}/trigger:
+    post:
+      operationId: triggerWeeklyTask
+      parameters:
+        - { name: taskId, in: path, required: true, schema: { type: integer, format: int64 } }
+      responses: { '200': { $ref: '#/components/responses/Success' } }
+  /tasks/{taskId}/runs:
+    get:
+      operationId: listWeeklyTaskRuns
+      parameters:
+        - { name: taskId, in: path, required: true, schema: { type: integer, format: int64 } }
+        - { name: limit, in: query, required: false, schema: { type: integer } }
+      responses:
+        '200':
+          description: Weekly task execution history.
+          content: { application/json: { schema: { type: object, required: [runs], properties: { runs: { type: array, items: { type: object, additionalProperties: true } } } } } }
+  /chat/groups:
+    get:
+      operationId: listChatGroups
+      responses:
+        '200':
+          description: Chat groups the caller belongs to.
+          content: { application/json: { schema: { type: object, required: [groups], properties: { groups: { type: array, items: { type: object, additionalProperties: true } } } } } }
+    post:
+      operationId: createChatGroup
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [name], properties: { name: { type: string }, member_ids: { type: array, items: { type: integer, format: int64 } } } } } }
+      responses:
+        '201':
+          description: Chat group created.
+          content: { application/json: { schema: { type: object, additionalProperties: true } } }
+  /chat/groups/{groupId}:
+    get:
+      operationId: getChatGroup
+      parameters:
+        - { name: groupId, in: path, required: true, schema: { type: integer, format: int64 } }
+      responses:
+        '200':
+          description: Chat group detail.
+          content: { application/json: { schema: { type: object, additionalProperties: true } } }
+  /chat/groups/{groupId}/members:
+    post:
+      operationId: addChatGroupMembers
+      parameters:
+        - { name: groupId, in: path, required: true, schema: { type: integer, format: int64 } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, properties: { user_id: { type: integer, format: int64 }, user_ids: { type: array, items: { type: integer, format: int64 } } } } } }
+      responses: { '200': { $ref: '#/components/responses/Success' } }
+  /chat/groups/{groupId}/members/{userId}:
+    delete:
+      operationId: removeChatGroupMember
+      parameters:
+        - { name: groupId, in: path, required: true, schema: { type: integer, format: int64 } }
+        - { name: userId, in: path, required: true, schema: { type: integer, format: int64 } }
+      responses: { '200': { $ref: '#/components/responses/Success' } }
+  /chat/groups/{groupId}/messages:
+    get:
+      operationId: listChatGroupMessages
+      parameters:
+        - { name: groupId, in: path, required: true, schema: { type: integer, format: int64 } }
+        - { name: before_seq, in: query, required: false, schema: { type: integer, format: int64 } }
+        - { name: after_seq, in: query, required: false, schema: { type: integer, format: int64 } }
+        - { name: limit, in: query, required: false, schema: { type: integer } }
+      responses:
+        '200':
+          description: Chat group messages.
+          content: { application/json: { schema: { type: object, required: [messages], properties: { messages: { type: array, items: { type: object, additionalProperties: true } } } } } }
+    post:
+      operationId: sendChatGroupMessage
+      parameters:
+        - { name: groupId, in: path, required: true, schema: { type: integer, format: int64 } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, properties: { content: { type: string }, msg_type: { type: string }, metadata: { type: object, additionalProperties: true } } } } }
+      responses:
+        '201':
+          description: Chat group message sent.
+          content: { application/json: { schema: { type: object, additionalProperties: true } } }
+  /chat/groups/{groupId}/messages/{msgId}:
+    patch:
+      operationId: editChatGroupMessage
+      parameters:
+        - { name: groupId, in: path, required: true, schema: { type: integer, format: int64 } }
+        - { name: msgId, in: path, required: true, schema: { type: integer, format: int64 } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, properties: { content: { type: string } } } } }
+      responses: { '200': { $ref: '#/components/responses/Success' } }
+    delete:
+      operationId: recallChatGroupMessage
+      parameters:
+        - { name: groupId, in: path, required: true, schema: { type: integer, format: int64 } }
+        - { name: msgId, in: path, required: true, schema: { type: integer, format: int64 } }
+      responses: { '200': { $ref: '#/components/responses/Success' } }
+  /chat/groups/{groupId}/messages/{msgId}/receipts:
+    get:
+      operationId: listChatGroupMessageReceipts
+      parameters:
+        - { name: groupId, in: path, required: true, schema: { type: integer, format: int64 } }
+        - { name: msgId, in: path, required: true, schema: { type: integer, format: int64 } }
+      responses:
+        '200':
+          description: Message read receipts.
+          content: { application/json: { schema: { type: object, additionalProperties: true } } }
+  /chat/groups/{groupId}/read:
+    post:
+      operationId: markChatGroupRead
+      parameters:
+        - { name: groupId, in: path, required: true, schema: { type: integer, format: int64 } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, properties: { last_read_seq: { type: integer, format: int64 } } } } }
+      responses: { '200': { $ref: '#/components/responses/Success' } }
+  /chat/groups/{groupId}/read-summary:
+    get:
+      operationId: getChatGroupReadSummary
+      parameters:
+        - { name: groupId, in: path, required: true, schema: { type: integer, format: int64 } }
+      responses:
+        '200':
+          description: Group unread / read summary.
+          content: { application/json: { schema: { type: object, additionalProperties: true } } }
 components:
   securitySchemes:
     bearerAuth: { type: http, scheme: bearer, bearerFormat: JWT }

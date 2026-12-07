@@ -163,22 +163,33 @@ func (h *UserHandler) handleSearch(c *gin.Context) {
 		return
 	}
 
+	var candidateIDs []uint64
+	if h.commerce != nil {
+		for _, u := range results {
+			if u.Email != claims.Email {
+				candidateIDs = append(candidateIDs, u.ID)
+			}
+		}
+	}
+	var blockedIDs map[uint64]bool
+	if h.commerce != nil && len(candidateIDs) > 0 {
+		var blockErr error
+		blockedIDs, blockErr = h.commerce.BlockedUserIDs(c.Request.Context(), claims.UserID, candidateIDs)
+		if blockErr != nil {
+			h.logger.Error().Err(blockErr).Msg("search block lookup failed")
+			JSONError(c, http.StatusInternalServerError, "failed to search users")
+			return
+		}
+	}
+
 	response := make([]userDTO, 0, len(results))
 	for _, u := range results {
 		// 不返回自己
 		if u.Email == claims.Email {
 			continue
 		}
-		if h.commerce != nil {
-			blocked, blockErr := h.commerce.AreUsersBlocked(c.Request.Context(), claims.UserID, u.ID)
-			if blockErr != nil {
-				h.logger.Error().Err(blockErr).Msg("search block lookup failed")
-				JSONError(c, http.StatusInternalServerError, "failed to search users")
-				return
-			}
-			if blocked {
-				continue
-			}
+		if blockedIDs[u.ID] {
+			continue
 		}
 		response = append(response, userDTO{
 			ID:          u.ID,

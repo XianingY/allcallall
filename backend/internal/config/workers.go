@@ -87,13 +87,13 @@ func (c *Config) applyTaskSchedulerOverrides() error {
 	return nil
 }
 
-func (c *Config) applyEventsDefaults() {
+func (c *Config) applyEventsDefaults() error {
 	if c.Events.TopicPrefix == "" {
 		c.Events.TopicPrefix = "allcallall"
 	}
 
 	if enabled, ok, err := parseBoolEnv("EVENTS_KAFKA_ENABLED"); err != nil {
-		return
+		return err
 	} else if ok {
 		c.Events.KafkaEnabled = enabled
 	}
@@ -101,13 +101,14 @@ func (c *Config) applyEventsDefaults() {
 		c.Events.TopicPrefix = v
 	}
 	if enabled, ok, err := parseBoolEnv("EVENTS_BRIDGE_CHAT"); err != nil {
-		return
+		return err
 	} else if ok {
 		c.Events.BridgeChat = enabled
 	}
 	if enabled, ok, err := parseBoolEnv("EVENTS_BRIDGE_WEEKLY_TASKS"); err != nil {
-		return
+		return err
 	} else if ok {
 		c.Events.BridgeWeeklyTasks = enabled
 	}
+	return nil
 }

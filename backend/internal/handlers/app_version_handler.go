@@ -89,7 +89,7 @@ func (h *AppVersionHandler) handleCheckVersion(c *gin.Context) {
 	}
 
 	var policy models.AppVersionPolicy
-	if err := h.db.Where("platform = ?", platform).First(&policy).Error; err != nil {
+	if err := h.db.WithContext(c.Request.Context()).Where("platform = ?", platform).First(&policy).Error; err != nil {
 		// errors.Is, not ==: gorm wraps this on some drivers, and a missed
 		// ErrRecordNotFound here would turn "no policy" into a 500 that every
 		// client sees on startup.

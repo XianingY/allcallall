@@ -468,8 +468,9 @@ func (r *Repository) UpdateDuplicateCandidateStatus(ctx context.Context, duplica
 	}).Error
 }
 
-// FindDuplicateCandidateVersions returns candidate version info for duplicate detection.
+// FindDuplicateCandidateVersions returns bounded recent candidate version info for duplicate detection.
 func (r *Repository) FindDuplicateCandidateVersions(ctx context.Context, organizationID, excludeVersionID uint64) ([]duplicateCandidateRow, error) {
+	const maxDuplicateCandidates = 500
 	var candidates []duplicateCandidateRow
 	err := r.db.WithContext(ctx).
 		Table("rag_source_versions").
@@ -477,6 +478,8 @@ func (r *Repository) FindDuplicateCandidateVersions(ctx context.Context, organiz
 		Joins("JOIN rag_sources ON rag_sources.id = rag_source_versions.source_id").
 		Where("rag_source_versions.organization_id = ? AND rag_source_versions.status = ? AND rag_source_versions.id <> ?", organizationID, models.RAGSourceVersionStatusActive, excludeVersionID).
 		Where("(rag_sources.dedupe_status IS NULL OR rag_sources.dedupe_status <> ?)", models.RAGSourceDedupeStatusConfirmedDuplicate).
+		Order("rag_source_versions.id DESC").
+		Limit(maxDuplicateCandidates).
 		Find(&candidates).Error
 	return candidates, err
 }

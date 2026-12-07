@@ -6,12 +6,9 @@ import (
 	"net/http"
 	"os"
 	"strings"
-	"sync"
 	"time"
 
-	"github.com/gin-gonic/gin"
 	"github.com/rs/zerolog"
-	"go.opentelemetry.io/contrib/instrumentation/github.com/gin-gonic/gin/otelgin"
 
 	"github.com/allcallall/backend/internal/agent"
 	"github.com/allcallall/backend/internal/alerting"
@@ -26,7 +23,6 @@ import (
 	"github.com/allcallall/backend/internal/events"
 	"github.com/allcallall/backend/internal/fcm"
 	"github.com/allcallall/backend/internal/handlers"
-	"github.com/allcallall/backend/internal/infra/connectionregistry"
 	"github.com/allcallall/backend/internal/invitation"
 	"github.com/allcallall/backend/internal/knowledge"
 	"github.com/allcallall/backend/internal/mail"
@@ -40,8 +36,6 @@ import (
 	"github.com/allcallall/backend/internal/settlement"
 	"github.com/allcallall/backend/internal/signaling"
 	"github.com/allcallall/backend/internal/tasksched"
-	"github.com/allcallall/backend/internal/translation"
-	"github.com/allcallall/backend/internal/translation/providers"
 	"github.com/allcallall/backend/internal/user"
 	"github.com/allcallall/backend/internal/usergrpc"
 )
@@ -54,56 +48,12 @@ func RunServer(ctx context.Context, cfg *config.Config, appLogger zerolog.Logger
 	}
 
 	rootCtx := ctx
-	// Separate worker lifecycle context from HTTP signal context so workers stay
-	// alive during the readiness drain delay and HTTP shutdown, then stop cleanly
-	// BEFORE deferred DB/Redis closes execute.
-	workerCtx, cancelWorkers := context.WithCancel(context.WithoutCancel(rootCtx))
-	var workerWG sync.WaitGroup
-	var stopWorkersOnce sync.Once
-	stopWorkers := func() {
-		stopWorkersOnce.Do(func() {
-			cancelWorkers()
-			done := make(chan struct{})
-			go func() {
-				workerWG.Wait()
-				close(done)
-			}()
-			select {
-			case <-done:
-			case <-time.After(10 * time.Second):
-				appLogger.Warn().Msg("timed out waiting for background workers to exit")
-			}
-		})
-	}
-
+	workerCtx, workerWG, stopWorkers := newWorkerLifecycle(rootCtx, appLogger)
 	counterStore := metrics.NewCounterStore()
 	appruntime.ConfigureTraceFromEnv(appLogger)
-	// 告警分级路由：此前 internal/alerting 整包零引用，P1/P2/P3 告警无人接收。
-	// 日志 sink 常驻，配置 ALERT_WEBHOOK_URL 后 P1/P2 额外推送到 webhook。
 	alertingSvc := appruntime.AlertingFromEnv(appLogger)
 
-	mode := os.Getenv("GIN_MODE")
-	if mode == "" {
-		mode = gin.ReleaseMode
-	}
-	gin.SetMode(mode)
-
-	engine := server.NewEngine(appLogger, counterStore)
-	engine.Use(otelgin.Middleware("allcallall-backend"))
-	engine.Use(metrics.PrometheusMiddleware())
-	// WS 升级复用同一 CORS 白名单语义：无 Origin（原生客户端）放行，
-	// 浏览器 Origin 必须命中白名单，避免各 WS handler 各自放行所有来源。
-	// WS upgrades share the same CORS allowlist semantics: requests without an
-	// Origin header (native clients) pass; browser origins must be allowlisted.
-	wsOriginCheck := server.WSOriginChecker(server.DefaultCORSOrigins(os.Getenv("CORS_ALLOWED_ORIGINS")))
-	engine.Use(server.CORSMiddleware(server.CORSConfig{
-		AllowedOrigins: server.DefaultCORSOrigins(os.Getenv("CORS_ALLOWED_ORIGINS")),
-	}))
-
-	// 健康检查接口
-	engine.GET("/ping", func(ctx *gin.Context) {
-		ctx.JSON(http.StatusOK, gin.H{"message": "pong"})
-	})
+	engine, wsOriginCheck := newHTTPBaseEngine(appLogger, counterStore)
 
 	db, closeDB, err := appruntime.OpenMigratedDB(cfg, appLogger)
 	if err != nil {
@@ -336,44 +286,12 @@ func RunServer(ctx context.Context, cfg *config.Config, appLogger zerolog.Logger
 	})
 	presenceManager := presence.NewManager(redisClient, appLogger, userSvc)
 
-	presenceAuthorizer := func(ctx context.Context, requesterID uint64, requestedEmails []string) (map[string]bool, error) {
-		allowed := make(map[string]bool, len(requestedEmails))
-		if len(requestedEmails) == 0 {
-			return allowed, nil
-		}
-		var contactEmails []string
-		if err := db.WithContext(ctx).
-			Table("contacts").
-			Select("LOWER(users.email)").
-			Joins("JOIN users ON users.id = contacts.contact_id").
-			Where("contacts.owner_id = ? AND LOWER(users.email) IN ?", requesterID, requestedEmails).
-			Pluck("LOWER(users.email)", &contactEmails).Error; err != nil {
-			return nil, err
-		}
-		for _, e := range contactEmails {
-			allowed[strings.ToLower(e)] = true
-		}
-		var orgEmails []string
-		if err := db.WithContext(ctx).
-			Table("organization_members AS m1").
-			Select("DISTINCT LOWER(users.email)").
-			Joins("JOIN organization_members AS m2 ON m1.organization_id = m2.organization_id").
-			Joins("JOIN users ON users.id = m2.user_id").
-			Where("m1.user_id = ? AND LOWER(users.email) IN ?", requesterID, requestedEmails).
-			Pluck("LOWER(users.email)", &orgEmails).Error; err != nil {
-			return nil, err
-		}
-		for _, e := range orgEmails {
-			allowed[strings.ToLower(e)] = true
-		}
-		return allowed, nil
-	}
 	userHandler := handlers.NewUserHandler(appLogger, userSvc, presenceManager, contactSvc, handlers.UserHandlerOptions{
 		Commerce:           commerceSvc,
 		Limits:             rateLimitSvc,
 		Metrics:            counterStore,
 		RefreshSessions:    refreshSessionSvc,
-		PresenceAuthorizer: presenceAuthorizer,
+		PresenceAuthorizer: buildPresenceAuthorizer(db),
 	})
 	pushHandler := handlers.NewPushHandler(appLogger, userSvc)
 	commercialHandler := handlers.NewCommercialHandler(appLogger, userSvc, commerceSvc, verificationCodeSvc, mailSvc, rateLimitSvc, counterStore, refreshSessionSvc)
@@ -501,81 +419,28 @@ func RunServer(ctx context.Context, cfg *config.Config, appLogger zerolog.Logger
 	realtimeTicketSvc := auth.NewRealtimeTicketService(redisClient)
 	realtimeHandler := handlers.NewRealtimeHandler(realtimeTicketSvc)
 	signalingPollHandler := handlers.NewSignalingPollHandler(appLogger, signalingHub)
-	var translationWSHandler *handlers.TranslationWSHandler
-	if cfg.Translation.Enabled {
-		var translationProvider translation.Provider
-		switch strings.ToLower(cfg.Translation.Provider) {
-		case "volc_ast", "volc", "volcengine":
-			translationProvider = providers.NewVolcASTProvider(appLogger, cfg.Translation.VolcAST)
-		default:
-			appLogger.Warn().
-				Str("provider", cfg.Translation.Provider).
-				Msg("unknown translation provider, translation websocket disabled")
-		}
-
-		if translationProvider != nil {
-			translationSvc := translation.NewService(appLogger, translationProvider, cfg.Translation.MaxSessionsPerUser, translation.Dependencies{
-				Commerce: commerceSvc,
-				Users:    userSvc,
-			})
-			translationWSHandler = handlers.NewTranslationWSHandler(appLogger, translationSvc, signalingHub, wsOriginCheck)
-			appLogger.Info().
-				Str("provider", translationProvider.Name()).
-				Int("chunk_ms", cfg.Translation.ChunkMS).
-				Msg("translation websocket handler enabled")
-		}
-	}
-
-	// 连接层负载均衡网关：本节点向 Redis 注册表注册并周期心跳，
-	// 后台维护一致哈希环用于连接键路由（多实例部署时启用）。
-	var gateway *connectionregistry.ConnectionGateway
-	if cfg.ConnectionGateway.Enabled {
-		registry := connectionregistry.NewRedisRegistry(redisClient)
-		gateway = connectionregistry.New(cfg.ConnectionGateway, registry).WithLogger(appLogger)
-		if err := gateway.Register(rootCtx, cfg.ConnectionGateway.AdvertiseAddr); err != nil {
-			appLogger.Error().Err(err).Msg("connection gateway self-register failed")
-		}
-		workerWG.Add(1)
-		go func() {
-			defer workerWG.Done()
-			gateway.Start(workerCtx)
-		}()
-		workerWG.Add(1)
-		go func() {
-			defer workerWG.Done()
-			<-workerCtx.Done()
-			// The shutdown context is already cancelled, but deregistration still
-			// needs a usable context for the final Redis cleanup.
-			deregCtx, deregCancel := context.WithTimeout(context.Background(), 3*time.Second)
-			defer deregCancel()
-			if derr := gateway.Deregister(deregCtx); derr != nil {
-				appLogger.Warn().Err(derr).Msg("connection gateway deregister failed")
-			}
-		}()
-		appLogger.Info().Str("self_id", gateway.SelfID()).Msg("connection gateway enabled")
-	}
+	translationWSHandler := buildTranslationWSHandler(cfg, appLogger, commerceSvc, userSvc, signalingHub, wsOriginCheck)
+	startConnectionGateway(rootCtx, workerCtx, workerWG, cfg.ConnectionGateway, redisClient, appLogger)
 
 	server.RegisterRoutes(engine, server.RouteDependencies{
-		AuthHandler:      authHandler,
-		AppVersion:       handlers.NewAppVersionHandler(db),
-		EmailHandler:     emailHandler,
-		UserHandler:      userHandler,
-		Push:             pushHandler,
-		Commercial:       commercialHandler,
-		Collaboration:    collaborationHandler,
-		Agent:            agentHandler,
-		Knowledge:        knowledgeHandler,
-		Invitations:      invitationHandler,
-		SignalingHandler: signalingHandler,
-		SignalingPoll:    signalingPollHandler,
-		WebRTCHandler:    webrtcHandler,
-		TranslationWS:    translationWSHandler,
-		Realtime:         realtimeHandler,
-		TaskScheduler:    taskSchedulerHandler,
-		OrgBilling:       orgBillingHandler,
-		Chat:             chatHandler,
-		// Created at startup but never passed here, so the global rate limit was
-		// dead code and no endpoint was actually limited.
+		AuthHandler:        authHandler,
+		AppVersion:         handlers.NewAppVersionHandler(db),
+		EmailHandler:       emailHandler,
+		UserHandler:        userHandler,
+		Push:               pushHandler,
+		Commercial:         commercialHandler,
+		Collaboration:      collaborationHandler,
+		Agent:              agentHandler,
+		Knowledge:          knowledgeHandler,
+		Invitations:        invitationHandler,
+		SignalingHandler:   signalingHandler,
+		SignalingPoll:      signalingPollHandler,
+		WebRTCHandler:      webrtcHandler,
+		TranslationWS:      translationWSHandler,
+		Realtime:           realtimeHandler,
+		TaskScheduler:      taskSchedulerHandler,
+		OrgBilling:         orgBillingHandler,
+		Chat:               chatHandler,
 		RateLimit:          rateLimitSvc,
 		AuthMiddleware:     authMiddleware,
 		ChatRealtimeAuth:   auth.RealtimeMiddleware(realtimeTicketSvc, tokenValidator, "chat"),
@@ -583,52 +448,19 @@ func RunServer(ctx context.Context, cfg *config.Config, appLogger zerolog.Logger
 		RoomRealtimeAuth:   auth.RealtimeMiddleware(realtimeTicketSvc, tokenValidator, "room"),
 		Metrics:            counterStore,
 		RequireTLS:         cfg.Security.RequireTLS,
-		ReadinessChecks: map[string]server.ReadinessCheck{
-			"mysql": func(ctx context.Context) error {
-				sqlDB, err := db.DB()
-				if err != nil {
-					return err
-				}
-				checkCtx, checkCancel := context.WithTimeout(ctx, 2*time.Second)
-				defer checkCancel()
-				return sqlDB.PingContext(checkCtx)
-			},
-			"redis": func(ctx context.Context) error {
-				checkCtx, checkCancel := context.WithTimeout(ctx, 2*time.Second)
-				defer checkCancel()
-				return redisClient.Ping(checkCtx).Err()
-			},
-		},
+		ReadinessChecks:    buildReadinessChecks(db, redisClient),
 	})
 
-	if appruntime.EmbeddedWorkersEnabledFromEnv() {
-		outboxEvents := []string{
-			appruntime.EventAgentRunRequested,
-			appruntime.EventWorkflowRequested,
-			appruntime.EventAgentApprovedWrite,
-			appruntime.EventWorkflowApprovedWrite,
-			appruntime.EventMCPExecutionTerminal,
-			appruntime.EventAgentRunCompleted,
-			appruntime.EventMessageCreated,
-			appruntime.EventSearchMessageIndex,
-			appruntime.EventRAGSourceIngest,
-			appruntime.EventRAGChunkIndex,
-			appruntime.EventRecordingTranscriptionRequested,
-			appruntime.EventTranscriptSegmentEdited,
-		}
-		if settlementKafkaEnabled {
-			outboxEvents = append(outboxEvents, appruntime.EventSettlementRoomEnd)
-		}
-		appruntime.ConfigureEmbeddedAgentOutboxProcessorFromEnv(outboxProcessor, "api-embedded-outbox", outboxEvents...)
-		appruntime.StartCleanupWorker(workerCtx, appLogger, collaborationSvc, refreshSessionSvc)
-		appruntime.StartAgentRecoveryWorker(workerCtx, appLogger, agentSvc)
-		if mcpRuntime.Enabled {
-			appruntime.StartMCPReconciliationWorker(workerCtx, appLogger, mcpSvc)
-		}
-		appruntime.StartOutboxWorker(workerCtx, appLogger, outboxProcessor)
-	} else {
-		appLogger.Info().Msg("embedded workers disabled; expecting standalone workers")
-	}
+	startEmbeddedWorkers(
+		workerCtx,
+		appLogger,
+		outboxProcessor,
+		collaborationSvc,
+		refreshSessionSvc,
+		agentSvc,
+		mcpRuntime,
+		settlementKafkaEnabled,
+	)
 
 	httpServer := &http.Server{
 		Addr:         fmt.Sprintf("%s:%d", cfg.Server.Host, cfg.Server.Port),

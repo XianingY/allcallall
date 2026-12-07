@@ -160,17 +160,21 @@ func (s *VerificationCodeService) VerifyForPurpose(email, inputCode string, purp
 
 	// 验证码匹配：恒时比较，泄露前缀进度的短路比较不可接受。
 	if !verificationCodeMatches(verification.Code, inputCode) {
-		verification.AttemptCount++
 		now := time.Now()
-		verification.LastAttemptAt = &now
-
-		// 超过最大尝试次数时触发封禁
-		if verification.AttemptCount >= verification.MaxAttempts {
-			blockedUntil := time.Now().Add(s.blockDuration)
-			verification.BlockedUntil = &blockedUntil
+		nextAttempts := verification.AttemptCount + 1
+		updates := map[string]any{
+			"attempt_count":   gorm.Expr("attempt_count + 1"),
+			"last_attempt_at": now,
+			"updated_at":      now,
 		}
-
-		s.db.Save(&verification)
+		// 超过最大尝试次数时触发封禁
+		if nextAttempts >= verification.MaxAttempts {
+			blockedUntil := now.Add(s.blockDuration)
+			updates["blocked_until"] = blockedUntil
+		}
+		_ = s.db.Model(&models.EmailVerificationCode{}).
+			Where("id = ?", verification.ID).
+			Updates(updates).Error
 		return ErrVerificationCodeIncorrect
 	}
 
@@ -208,6 +212,9 @@ func (s *VerificationCodeService) EnsureVerifiedForPurpose(email string, purpose
 			return ErrEmailNotVerifiedForPurpose
 		}
 		return err
+	}
+	if !verification.ExpiresAt.IsZero() && time.Now().After(verification.ExpiresAt) {
+		return ErrVerificationCodeExpired
 	}
 
 	return nil

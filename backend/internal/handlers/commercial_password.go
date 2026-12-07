@@ -28,8 +28,8 @@ func (h *CommercialHandler) handlePasswordResetSend(c *gin.Context) {
 		JSONError(c, http.StatusInternalServerError, "rate limit failed")
 		return
 	} else if !allowed {
-		JSONError(c, http.StatusTooManyRequests, "too many password reset requests, please retry later")
 		c.Header("Retry-After", strconv.FormatInt(retryAfter, 10))
+		JSONError(c, http.StatusTooManyRequests, "too many password reset requests, please retry later")
 		return
 	}
 
@@ -49,7 +49,7 @@ func (h *CommercialHandler) handlePasswordResetSend(c *gin.Context) {
 		return
 	}
 
-	JSONSuccess(c, http.StatusOK, gin.H{"message": "password reset code sent"})
+	JSONSuccess(c, http.StatusOK, gin.H{"message": "if the email exists, a reset code has been sent"})
 }
 
 type passwordResetConfirmRequest struct {

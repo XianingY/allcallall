@@ -149,6 +149,9 @@ func (s *Service) ListBlocks(ctx context.Context, blockerID uint64) ([]models.Us
 func (s *Service) AreUsersBlocked(ctx context.Context, userA, userB uint64) (bool, error) {
 	return s.blockAbuse.AreUsersBlocked(ctx, userA, userB)
 }
+func (s *Service) BlockedUserIDs(ctx context.Context, userID uint64, targetIDs []uint64) (map[uint64]bool, error) {
+	return s.blockAbuse.BlockedUserIDs(ctx, userID, targetIDs)
+}
 func (s *Service) CreateReport(ctx context.Context, reporterID, reportedUserID uint64, category, details string) error {
 	return s.blockAbuse.CreateReport(ctx, reporterID, reportedUserID, category, details)
 }

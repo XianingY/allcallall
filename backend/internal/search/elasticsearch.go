@@ -570,10 +570,10 @@ func (e *ElasticsearchIndexer) SearchChunksHybrid(ctx context.Context, query Con
 		return nil, fmt.Errorf("hybrid chunk search failed: bm25=%w vector=%w", bm25Err, vectorErr)
 	}
 	if bm25Err != nil {
-		return trimChunkResults(vectorResults, limit), nil
+		return trimChunkResults(vectorResults, limit), nil //nolint:nilerr // graceful degradation to vector results
 	}
 	if vectorErr != nil {
-		return trimChunkResults(bm25Results, limit), nil
+		return trimChunkResults(bm25Results, limit), nil //nolint:nilerr // graceful degradation to BM25 results
 	}
 	return rrfFuseChunkResults(bm25Results, vectorResults, limit), nil
 }

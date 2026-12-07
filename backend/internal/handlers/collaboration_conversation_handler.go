@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"errors"
+	"mime"
 	"net/http"
 	"strconv"
 	"strings"
@@ -400,7 +401,12 @@ func (h *CollaborationHandler) handleDownloadConversationAttachment(c *gin.Conte
 		return
 	}
 	defer func() { _ = download.Reader.Close() }()
-	c.Header("Content-Disposition", `attachment; filename="`+strings.ReplaceAll(download.Attachment.FileName, `"`, "")+`"`)
+	disposition := mime.FormatMediaType("attachment", map[string]string{"filename": download.Attachment.FileName})
+	if disposition == "" {
+		disposition = `attachment; filename="download"`
+	}
+	c.Header("Content-Disposition", disposition)
+	c.Header("X-Content-Type-Options", "nosniff")
 	c.DataFromReader(http.StatusOK, download.Attachment.FileSize, download.Attachment.ContentType, download.Reader, nil)
 }
 

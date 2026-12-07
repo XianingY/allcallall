@@ -35,7 +35,7 @@ func scanImports(t *testing.T, root string) map[string][]string {
 		file, perr := parser.ParseFile(fset, path, nil, parser.ImportsOnly)
 		if perr != nil {
 			// 生成代码/语法异常文件跳过，不影响契约判断。
-			return nil
+			return nil //nolint:nilerr // skip unparseable generated files when scanning imports
 		}
 		for _, imp := range file.Imports {
 			pkg := strings.Trim(imp.Path.Value, `"`)
@@ -85,13 +85,25 @@ func TestCriticalPackagesAreWired(t *testing.T) {
 	}
 }
 
-// TestBootstrapWiresCriticalServices 断言 bootstrap 装配入口里的关键装配点仍然存在。
+// TestBootstrapWiresCriticalServices 断言 bootstrap 装配包里的关键装配点仍然存在。
 func TestBootstrapWiresCriticalServices(t *testing.T) {
-	src, err := os.ReadFile("../../internal/bootstrap/server.go")
+	entries, err := os.ReadDir("../../internal/bootstrap")
 	if err != nil {
-		t.Fatalf("read main.go: %v", err)
+		t.Fatalf("read internal/bootstrap: %v", err)
 	}
-	body := string(src)
+	var combined strings.Builder
+	for _, entry := range entries {
+		if entry.IsDir() || !strings.HasSuffix(entry.Name(), ".go") || strings.HasSuffix(entry.Name(), "_test.go") {
+			continue
+		}
+		src, err := os.ReadFile(filepath.Join("../../internal/bootstrap", entry.Name()))
+		if err != nil {
+			t.Fatalf("read %s: %v", entry.Name(), err)
+		}
+		combined.Write(src)
+		combined.WriteByte('\n')
+	}
+	body := combined.String()
 
 	wants := map[string]string{
 		"appruntime.AlertingFromEnv":              "告警服务装配",

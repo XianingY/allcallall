@@ -403,6 +403,30 @@ func (r *Repository) CountUserBlocksBetweenUsers(ctx context.Context, userA, use
 	return count, nil
 }
 
+// FindBlockedUserIDs returns the subset of targetIDs that have a bidirectional
+// block relationship with userID in a single query.
+func (r *Repository) FindBlockedUserIDs(ctx context.Context, userID uint64, targetIDs []uint64) (map[uint64]bool, error) {
+	blocked := make(map[uint64]bool)
+	if userID == 0 || len(targetIDs) == 0 {
+		return blocked, nil
+	}
+	var rows []models.UserBlock
+	if err := r.db.WithContext(ctx).
+		Where("(blocker_id = ? AND blocked_user_id IN ?) OR (blocker_id IN ? AND blocked_user_id = ?)", userID, targetIDs, targetIDs, userID).
+		Limit(pagination.MaxLimit).
+		Find(&rows).Error; err != nil {
+		return nil, err
+	}
+	for _, row := range rows {
+		if row.BlockerID == userID {
+			blocked[row.BlockedUserID] = true
+		} else if row.BlockedUserID == userID {
+			blocked[row.BlockerID] = true
+		}
+	}
+	return blocked, nil
+}
+
 // ─── AbuseReport ─────────────────────────────────────────────────────────────
 
 // CreateAbuseReport creates a new abuse report.

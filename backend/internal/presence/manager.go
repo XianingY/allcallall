@@ -356,7 +356,7 @@ func (m *Manager) getManual(ctx context.Context, email string) (State, string, e
 		UpdatedAt     time.Time `json:"updated_at"`
 	}
 	if err := json.Unmarshal([]byte(raw), &v); err != nil {
-		return "", "", nil
+		return "", "", nil //nolint:nilerr // treat corrupted manual-presence payload as unset
 	}
 	return v.State, v.CustomMessage, nil
 }
