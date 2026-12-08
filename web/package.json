@@ -14,7 +14,7 @@
     "generate:api": "openapi-typescript ../docs/api/openapi.yaml -o ../packages/api-types/schema.d.ts",
     "contract:check": "node ../scripts/web/openapi-contract-check.mjs",
     "bundle:budget": "node ../scripts/web/bundle-budget.mjs",
-    "e2e": "playwright test"
+    "e2e": "node ../node_modules/@playwright/test/cli.js test"
   },
   "dependencies": {
     "@allcallall/api-types": "workspace:*",
