@@ -10,8 +10,10 @@ COPY packages/api-types/package.json ./packages/api-types/package.json
 COPY packages/shared/package.json ./packages/shared/package.json
 ARG NPM_CONFIG_REGISTRY=https://registry.npmjs.org
 ENV npm_config_registry=${NPM_CONFIG_REGISTRY}
+# Use isolated node-linker inside the Docker build stage so filtered installs
+# do not hit pnpm's hoisted+--filter missing-transitive-dep bug (@firebase/util).
 RUN --mount=type=cache,target=/root/.local/share/pnpm/store \
-    pnpm install --frozen-lockfile --filter allcallall-web... --ignore-scripts
+    pnpm --config.node-linker=isolated install --frozen-lockfile --filter allcallall-web... --ignore-scripts
 COPY web ./web
 COPY packages/api-types ./packages/api-types
 COPY packages/shared ./packages/shared

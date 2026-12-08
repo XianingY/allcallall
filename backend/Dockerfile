@@ -32,8 +32,10 @@ RUN --mount=type=cache,target=/go/pkg/mod \
 
 FROM alpine:3.24@sha256:294b683cb724975bec92580e1e685676bd4b50bda910ddb8c51d4cabeaec77e6
 
+# Pin mbedtls3>=3.6.8-r0 to bust stale Buildx cache layers and pull patched
+# ffmpeg and mbedtls3 packages (CVE-2026-115490, CVE-2026-116375).
 RUN apk upgrade --no-cache && \
-    apk add --no-cache ca-certificates ffmpeg
+    apk add --no-cache ca-certificates ffmpeg "mbedtls3>=3.6.8-r0"
 
 WORKDIR /app
 COPY --from=build /out/server ./server
