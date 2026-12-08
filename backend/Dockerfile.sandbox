@@ -15,6 +15,9 @@ RUN --mount=type=cache,target=/go/pkg/mod \
     go build -ldflags='-w -s' -o /out/sandbox-service ./cmd/sandbox-service
 
 FROM aquasec/trivy:0.75.0@sha256:af6acf9a6b85dfe389a1941505c0ce9efef52a4719635e1a962f022a3d855daa
+# Upgrade Alpine packages and enforce brotli-libs>=1.2.1-r0 to fix CVE-2026-111497.
+RUN apk upgrade --no-cache && \
+    apk add --no-cache "brotli-libs>=1.2.1-r0"
 COPY --from=build /out/sandbox-service /usr/local/bin/sandbox-service
 USER 65532:65532
 EXPOSE 8092

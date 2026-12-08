@@ -20,7 +20,9 @@ ENV VITE_APP_VERSION=${VITE_APP_VERSION}
 RUN pnpm --filter allcallall-web run build
 
 FROM nginx:1.31-alpine@sha256:df221db836e1754089190208cee7eeda94f233197056426eda74a43ab1abeac2
-RUN apk upgrade --no-cache
+# Pin brotli-libs>=1.2.1-r0 to bust stale Buildx cache layers and fix CVE-2026-111497.
+RUN apk upgrade --no-cache && \
+    apk add --no-cache "brotli-libs>=1.2.1-r0"
 COPY infra/nginx.tls.conf /etc/nginx/conf.d/default.conf
 COPY infra/web-runtime-config.sh /docker-entrypoint.d/40-allcallall-config.sh
 COPY --from=build /src/web/dist /usr/share/nginx/html
