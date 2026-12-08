@@ -24,6 +24,77 @@ interface MeetingOptions {
   videoDeviceId?: string;
 }
 
+export const MEETING_LOCK_TTL_MS = 30_000;
+export const MEETING_LOCK_HEARTBEAT_MS = 10_000;
+
+export interface MeetingLockRecord {
+  owner: string;
+  updatedAt: number;
+}
+
+export const meetingLockKey = (roomId: number) => `allcallall.meeting.${roomId}`;
+
+export function readMeetingLock(
+  storage: Pick<Storage, "getItem">,
+  roomId: number,
+): MeetingLockRecord | null {
+  const raw = storage.getItem(meetingLockKey(roomId));
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(raw) as Partial<MeetingLockRecord> | null;
+    if (
+      parsed &&
+      typeof parsed.owner === "string" &&
+      parsed.owner.length > 0 &&
+      typeof parsed.updatedAt === "number" &&
+      Number.isFinite(parsed.updatedAt)
+    ) {
+      return { owner: parsed.owner, updatedAt: parsed.updatedAt };
+    }
+  } catch {
+    // Malformed or legacy lock value without timestamp: treat as expired so a
+    // crashed older tab cannot permanently wedge the room.
+  }
+  return null;
+}
+
+export function isMeetingLockActive(
+  storage: Pick<Storage, "getItem" | "removeItem">,
+  roomId: number,
+  now = Date.now(),
+): boolean {
+  const key = meetingLockKey(roomId);
+  const raw = storage.getItem(key);
+  if (!raw) return false;
+  const record = readMeetingLock(storage, roomId);
+  if (!record || now - record.updatedAt > MEETING_LOCK_TTL_MS) {
+    storage.removeItem(key);
+    return false;
+  }
+  return true;
+}
+
+export function writeMeetingLock(
+  storage: Pick<Storage, "setItem">,
+  roomId: number,
+  owner: string,
+  now = Date.now(),
+): void {
+  const payload: MeetingLockRecord = { owner, updatedAt: now };
+  storage.setItem(meetingLockKey(roomId), JSON.stringify(payload));
+}
+
+export function releaseMeetingLock(
+  storage: Pick<Storage, "getItem" | "removeItem">,
+  roomId: number,
+  owner: string,
+): void {
+  const existing = readMeetingLock(storage, roomId);
+  if (existing?.owner === owner) {
+    storage.removeItem(meetingLockKey(roomId));
+  }
+}
+
 export function useMeetingEngine(roomId: number, options: MeetingOptions) {
   const peer = useRef<RTCPeerConnection | null>(null);
   const localRef = useRef<MediaStream | null>(null);
@@ -31,7 +102,7 @@ export function useMeetingEngine(roomId: number, options: MeetingOptions) {
   const { activeOrganization } = useOrganization();
   const organizationId = activeOrganization?.id;
   const [blockedByOtherTab] = useState(() =>
-    Boolean(localStorage.getItem(`allcallall.meeting.${roomId}`)),
+    isMeetingLockActive(localStorage, roomId),
   );
   const [localStream, setLocalStream] = useState<MediaStream | null>(null);
   const [remoteStreams, setRemoteStreams] = useState<
@@ -54,10 +125,12 @@ export function useMeetingEngine(roomId: number, options: MeetingOptions) {
 
   useEffect(() => {
     let active = true;
-    const lockKey = `allcallall.meeting.${roomId}`;
     const owner = crypto.randomUUID();
     if (blockedByOtherTab) return;
-    localStorage.setItem(lockKey, owner);
+    writeMeetingLock(localStorage, roomId, owner);
+    const heartbeat = window.setInterval(() => {
+      writeMeetingLock(localStorage, roomId, owner);
+    }, MEETING_LOCK_HEARTBEAT_MS);
     const connect = async () => {
       try {
         await joinRoom(roomId);
@@ -162,14 +235,14 @@ export function useMeetingEngine(roomId: number, options: MeetingOptions) {
     };
     void connect();
     const leave = () => {
+      window.clearInterval(heartbeat);
       recovery.current?.detach();
       recovery.current = null;
       peer.current?.close();
       peer.current = null;
       localRef.current?.getTracks().forEach((track) => track.stop());
       localRef.current = null;
-      if (localStorage.getItem(lockKey) === owner)
-        localStorage.removeItem(lockKey);
+      releaseMeetingLock(localStorage, roomId, owner);
       void leaveRoom(roomId).catch((err) =>
         console.error("[useMeetingEngine] leaveRoom failed", err),
       );

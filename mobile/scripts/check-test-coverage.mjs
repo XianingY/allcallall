@@ -17,15 +17,20 @@ import { readdir } from "node:fs/promises";
 import { join, relative, resolve, sep } from "node:path";
 
 const rootDir = resolve(import.meta.dirname, "..");
-const srcDir = join(rootDir, "src");
+const scanDirs = [
+  join(rootDir, "src"),
+  join(rootDir, "test"),
+  resolve(rootDir, "..", "packages", "shared"),
+];
 
 const packageJson = JSON.parse(readFileSync(join(rootDir, "package.json"), "utf8"));
 
-/** Walk src and collect every test file, normalised to posix separators. */
+/** Walk a directory and collect every test file, normalised to posix separators relative to mobile/. */
 async function collectTestFiles(dir) {
   const entries = await readdir(dir, { withFileTypes: true });
   const files = [];
   for (const entry of entries) {
+    if (entry.name === "node_modules") continue;
     const full = join(dir, entry.name);
     if (entry.isDirectory()) {
       files.push(...(await collectTestFiles(full)));
@@ -84,7 +89,11 @@ const jestConfig = packageJson.jest ?? {};
 const testMatch = jestConfig.testMatch ?? [];
 const ignorePatterns = (jestConfig.testPathIgnorePatterns ?? []).filter((p) => p !== "/node_modules/");
 
-const testFiles = (await collectTestFiles(srcDir)).sort();
+const testFiles = (
+  await Promise.all(scanDirs.map((dir) => collectTestFiles(dir)))
+)
+  .flat()
+  .sort();
 
 const orphans = [];
 const byUnit = [];

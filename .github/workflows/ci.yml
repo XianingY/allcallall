@@ -328,6 +328,9 @@ jobs:
       - name: Check
         working-directory: desktop
         run: pnpm run check
+      - name: Lint
+        working-directory: desktop
+        run: pnpm run lint
       - name: Build unpacked shell
         working-directory: desktop
         run: pnpm run build

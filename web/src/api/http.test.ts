@@ -146,6 +146,17 @@ describe("apiDownload", () => {
     expect(blob).toBeDefined();
     expect((blob as { size: number }).size).toBeGreaterThanOrEqual(0);
   });
+
+  it("clears the access token when refresh fails during download", async () => {
+    vi.stubGlobal("fetch", vi.fn(async (input: string | URL | Request) => {
+      if (String(input).endsWith("/auth/refresh")) return jsonResponse({ code: "DENIED", error: "expired refresh" }, 401);
+      return new Response(null, { status: 401 });
+    }));
+    setAccessToken("stale-token");
+
+    await expect(apiDownload("/files/1")).rejects.toMatchObject({ status: 401, code: "DENIED" });
+    expect((await import("@/api/http")).getAccessToken()).toBeNull();
+  });
 });
 
 

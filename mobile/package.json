@@ -17,7 +17,7 @@
     "export": "expo export --platform ios --platform android",
     "test": "pnpm run test:runners && pnpm run test:unit && pnpm run test:jest",
     "test:runners": "node scripts/check-test-coverage.mjs",
-    "test:unit": "tsx --test src/app/__tests__/linking.test.ts src/utils/linking.test.ts src/services/chatRealtimeCursor.test.ts src/services/conversationRealtimeReducer.test.ts src/services/roomMediaMapping.test.ts src/services/roomRemoteStreamRegistry.test.ts src/services/roomRealtimeReducer.test.ts src/context/signalingRtcUtils.test.ts src/screens/mcpPlatformUtils.test.ts src/store/useSubtitleStore.test.ts src/components/loadViewState.test.ts src/components/submitGuard.test.ts src/hooks/useVersionGate.test.ts test/launchActionGuards.test.ts test/downloadFileName.test.ts ../packages/shared/validation.test.ts ../packages/shared/format.test.ts ../packages/shared/e2ee.test.ts",
+    "test:unit": "tsx --test src/app/__tests__/linking.test.ts src/utils/linking.test.ts src/services/chatRealtimeCursor.test.ts src/services/conversationRealtimeReducer.test.ts src/services/roomMediaMapping.test.ts src/services/roomRemoteStreamRegistry.test.ts src/services/roomRealtimeReducer.test.ts src/context/signalingRtcUtils.test.ts src/screens/mcpPlatformUtils.test.ts src/store/useSubtitleStore.test.ts src/components/loadViewState.test.ts src/components/submitGuard.test.ts src/hooks/useVersionGate.test.ts test/launchActionGuards.test.ts test/downloadFileName.test.ts ../packages/shared/validation.test.ts ../packages/shared/format.test.ts ../packages/shared/e2ee.test.ts ../packages/shared/links.test.ts",
     "test:jest": "jest",
     "lint": "eslint ."
   },
@@ -53,8 +53,6 @@
     "@allcallall/api-types": "workspace:*",
     "@allcallall/shared": "workspace:*",
     "@expo/metro-runtime": "~57.0.16",
-    "@noble/curves": "^1.9.7",
-    "@noble/hashes": "^1.8.0",
     "@react-native-async-storage/async-storage": "^2.2.0",
     "@react-native-firebase/app": "^23.8.6",
     "@react-native-firebase/messaging": "^23.8.6",
@@ -108,10 +106,9 @@
     "event-target-shim": "^6.0.2",
     "jest": "^29.7.0",
     "jest-expo": "~57.0.5",
-    "picomatch": "^4.0.4",
     "playwright": "^1.60.0",
     "react-test-renderer": "19.2.3",
     "tsx": "^4.22.4",
-    "typescript": "~6.0.3"
+    "typescript": "^5.9.3"
   }
 }

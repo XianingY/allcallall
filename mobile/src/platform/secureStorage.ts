@@ -96,18 +96,35 @@ const nativeAdapter: SecureStorageAdapter = {
     const baseOptions = {
       service,
       accessible: Keychain.ACCESSIBLE.WHEN_UNLOCKED_THIS_DEVICE_ONLY,
-      securityLevel: Keychain.SECURITY_LEVEL.SECURE_HARDWARE,
+    };
+    const saveWithSecurityFallback = async (extraOptions: Record<string, unknown> = {}) => {
+      try {
+        await Keychain.setGenericPassword(username, password, {
+          ...baseOptions,
+          ...extraOptions,
+          securityLevel: Keychain.SECURITY_LEVEL.SECURE_HARDWARE,
+        });
+      } catch (hardwareError) {
+        console.warn(
+          "[secureStorage] Hardware-backed keystore unavailable; falling back to software keystore",
+          hardwareError,
+        );
+        await Keychain.setGenericPassword(username, password, {
+          ...baseOptions,
+          ...extraOptions,
+          securityLevel: Keychain.SECURITY_LEVEL.SECURE_SOFTWARE,
+        });
+      }
     };
     const biometryType = await Keychain.getSupportedBiometryType();
     if (options?.requireBiometric && biometryType) {
-      await Keychain.setGenericPassword(username, password, {
-        ...baseOptions,
+      await saveWithSecurityFallback({
         accessControl: Keychain.ACCESS_CONTROL.BIOMETRY_ANY_OR_DEVICE_PASSCODE,
         storage: Keychain.STORAGE_TYPE.AES_GCM,
       });
       return;
     }
-    await Keychain.setGenericPassword(username, password, baseOptions);
+    await saveWithSecurityFallback();
   },
   async clear(service) {
     const Keychain = require("react-native-keychain");

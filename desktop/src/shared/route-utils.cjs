@@ -54,6 +54,10 @@ function createRouteHelpers(baseURL) {
       const id = extractSafeId(target.slice("allcallall://conversations/".length));
       return id ? routeURL(`/conversations/${id}`) : null;
     }
+    if (target.startsWith("allcallall://invite/")) {
+      const code = extractSafeId(target.slice("allcallall://invite/".length));
+      return code ? routeURL(`/invite/${code}`) : null;
+    }
     if (target === "allcallall://meetings" || target.startsWith("allcallall://meetings?")) {
       return routeURL("/meetings");
     }
@@ -68,6 +72,10 @@ function createRouteHelpers(baseURL) {
     if (target.startsWith("/conversations/")) {
       const id = extractSafeId(target.slice("/conversations/".length));
       return id ? routeURL(`/conversations/${id}`) : null;
+    }
+    if (target.startsWith("/invite/")) {
+      const code = extractSafeId(target.slice("/invite/".length));
+      return code ? routeURL(`/invite/${code}`) : null;
     }
     if (target === "/meetings") {
       return routeURL("/meetings");

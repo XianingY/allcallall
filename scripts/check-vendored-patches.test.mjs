@@ -102,3 +102,23 @@ test("node-forge rejects extra DigestAlgorithm children", () => {
     /does not contain a valid RSASSA-PKCS1-v1_5 DigestInfo value/,
   );
 });
+
+test("react-native-webrtc pnpm patch is applied to WebRTCModule.java", () => {
+  const webrtcPkgPath = requireFromRoot.resolve("react-native-webrtc/package.json");
+  const webrtcRoot = path.dirname(webrtcPkgPath);
+  const javaPath = path.join(
+    webrtcRoot,
+    "android",
+    "src",
+    "main",
+    "java",
+    "com",
+    "oney",
+    "WebRTCModule",
+    "WebRTCModule.java",
+  );
+  const source = readFileSync(javaPath, "utf8");
+  assert.match(source, /public void startLocalAudioCapture\(int chunkMs\)/);
+  assert.match(source, /public void stopLocalAudioCapture\(\)/);
+  assert.match(source, /sendEvent\("webrtcAudioChunk", params\)/);
+});

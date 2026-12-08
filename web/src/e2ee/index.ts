@@ -36,7 +36,20 @@ export async function storeIdentityKeyPair(keyPair: E2EEKeyPair): Promise<void> 
 export async function loadIdentityKeyPair(): Promise<E2EEKeyPair | null> {
   const storage = webSessionStorage();
   const raw = storage?.getItem(WEB_E2EE_SESSION_KEY);
-  return raw ? (JSON.parse(raw) as E2EEKeyPair) : null;
+  if (!raw) {
+    return null;
+  }
+  try {
+    const parsed = JSON.parse(raw) as Partial<E2EEKeyPair> | null;
+    if (!parsed || typeof parsed.publicKey !== "string" || typeof parsed.privateKey !== "string") {
+      storage?.removeItem(WEB_E2EE_SESSION_KEY);
+      return null;
+    }
+    return parsed as E2EEKeyPair;
+  } catch {
+    storage?.removeItem(WEB_E2EE_SESSION_KEY);
+    return null;
+  }
 }
 
 /** Clears the identity key pair from sessionStorage. */

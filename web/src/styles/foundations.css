@@ -1,12 +1,28 @@
 @tailwind base;
 
 :root {
-  --color-forest: #12372a;
-  --color-moss: #2f6b52;
-  --color-signal: #e9a83a;
-  --color-mist: #f3f7f4;
-  --color-ink: #17211c;
-  --surface-raised: #ffffff;
+  --rgb-forest: 18 55 42;
+  --rgb-moss: 47 107 82;
+  --rgb-brand-accent: 20 108 90;
+  --rgb-signal: 233 168 58;
+  --rgb-mist: 243 247 244;
+  --rgb-ink: 23 33 28;
+  --rgb-muted: 93 106 99;
+  --rgb-line: 217 228 222;
+  --rgb-panel: 255 255 255;
+  --rgb-danger: 180 35 24;
+
+  --color-forest: rgb(var(--rgb-forest));
+  --color-moss: rgb(var(--rgb-moss));
+  --color-brand-accent: rgb(var(--rgb-brand-accent));
+  --color-signal: rgb(var(--rgb-signal));
+  --color-mist: rgb(var(--rgb-mist));
+  --color-ink: rgb(var(--rgb-ink));
+  --color-muted: rgb(var(--rgb-muted));
+  --color-line: rgb(var(--rgb-line));
+  --color-danger: rgb(var(--rgb-danger));
+  --surface-raised: rgb(var(--rgb-panel));
+  --surface-subtle: #f7f8fa;
   --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
 }
 

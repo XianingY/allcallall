@@ -4,15 +4,9 @@ import react from "@vitejs/plugin-react";
 
 export default defineConfig({
   plugins: [react()],
-  // mobile pins React 19.2.3 (Expo 57 / RN 0.86), so npm hoists react and
-  // react-dom to the workspace root while web/ stays on 18.3.1. react-i18next
-  // satisfies both workspaces and gets deduped to the root copy, which means it
-  // binds to React 19 while web's components render with React 18: the hook
-  // then calls useContext on a React whose dispatcher is null and the app dies
-  // on "Cannot read properties of null (reading 'useContext')". Deduping both
-  // names to this project's copy keeps a single React in the graph. src/
-  // components/PageState.tsx documents the same hazard from the other side by
-  // avoiding the hook entirely.
+  // Both web and mobile run React 19.2.3 under the hoisted pnpm workspace,
+  // and deduping react/react-dom guarantees every dependency (such as
+  // react-i18next and @xyflow/react) binds to the exact same React instance.
   resolve: {
     alias: { "@": path.resolve(import.meta.dirname, "src") },
     dedupe: ["react", "react-dom"],
@@ -77,21 +71,18 @@ export default defineConfig({
     coverage: {
       provider: "v8",
       reporter: ["text", "json-summary"],
-      include: [
-        "src/lib/**/*.ts",
-        "src/realtime/**/*.{ts,tsx}",
-        "src/api/**/*.ts",
-        "src/components/**/*.{ts,tsx}",
-        "src/pages/**/*.{ts,tsx}",
+      include: ["src/**/*.{ts,tsx}"],
+      exclude: [
+        "src/**/*.{test,spec}.{ts,tsx}",
+        "src/test/**",
+        "src/main.tsx",
+        "src/vite-env.d.ts",
+        "src/**/*.d.ts",
       ],
-      // Regression floor. Recalibrated for the Vitest 5 coverage engine,
-      // which uses AST-aware remapping and counts implicit branches that the
-      // old v8 provider missed. Recalibrated again after adding contract
-      // tests for every api/* module (actuals: 72.65% lines, 65.96%
-      // statements, 52.07% branches, 59.05% functions). Small slack below
-      // the measured value keeps CI stable across minor report variance.
-      // Raise these as more unit tests land.
-      thresholds: { lines: 70, functions: 56, branches: 50, statements: 64 },
+      // Regression floor across the full src/ tree (including auth, calls,
+      // e2ee, meetings, organizations, platform, app, hooks, lib, realtime,
+      // api, components, and pages). Raise as additional unit tests land.
+      thresholds: { lines: 65, functions: 52, branches: 48, statements: 60 },
     },
   },
 });

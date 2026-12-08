@@ -17,7 +17,9 @@ describe("linking helpers", () => {
   });
 
   it("parses room and conversation ids from direct routes", () => {
+    assert.equal(parseRoomIdFromURL("https://app.example.com/meetings/42?join=1"), 42);
     assert.equal(parseRoomIdFromURL("https://app.example.com/rooms/42?join=1"), 42);
+    assert.equal(parseRoomIdFromURL("allcallall://meetings/7#prejoin"), 7);
     assert.equal(parseRoomIdFromURL("allcallall://rooms/7#prejoin"), 7);
     assert.equal(parseConversationIdFromURL("https://app.example.com/conversations/99"), 99);
     assert.equal(parseConversationIdFromURL("allcallall://conversations/15?open=1"), 15);

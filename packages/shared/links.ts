@@ -46,3 +46,70 @@ export function buildInvitationShareLinks(code: string, webOrigin: string): Shar
     webURL: `${origin}/invite/${trimmed}`,
   };
 }
+
+const SAFE_ROUTE_TOKEN = /^[A-Za-z0-9_-]{1,128}$/;
+
+function extractRouteSegment(value: string | null | undefined, prefixes: readonly string[]): string | null {
+  if (!value) {
+    return null;
+  }
+  const trimmed = value.trim();
+  if (!trimmed) {
+    return null;
+  }
+  for (const prefix of prefixes) {
+    if (prefix.includes("://")) {
+      if (trimmed.startsWith(prefix)) {
+        const tail = trimmed.slice(prefix.length).split(/[?#]/)[0];
+        return tail || null;
+      }
+      continue;
+    }
+    const index = trimmed.indexOf(prefix);
+    if (index >= 0) {
+      const tail = trimmed.slice(index + prefix.length).split(/[?#]/)[0];
+      return tail || null;
+    }
+  }
+  return null;
+}
+
+function parsePositiveIntSegment(segment: string | null): number | null {
+  if (!segment || !/^\d+$/.test(segment)) {
+    return null;
+  }
+  const parsed = Number(segment);
+  return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : null;
+}
+
+/** Extracts an invitation code from web (/invite/:code) or app (allcallall://invite/:code) URLs. */
+export function parseInvitationCodeFromURL(value: string | null | undefined): string | null {
+  const segment = extractRouteSegment(value, ["allcallall://invite/", "/invite/"]);
+  if (!segment || !SAFE_ROUTE_TOKEN.test(segment)) {
+    return null;
+  }
+  return segment;
+}
+
+/**
+ * Extracts a positive integer meeting/room ID from web (/meetings/:id, /rooms/:id)
+ * or app (allcallall://meetings/:id, allcallall://rooms/:id) URLs.
+ */
+export function parseMeetingIdFromURL(value: string | null | undefined): number | null {
+  const segment = extractRouteSegment(value, [
+    "allcallall://meetings/",
+    "allcallall://rooms/",
+    "/meetings/",
+    "/rooms/",
+  ]);
+  return parsePositiveIntSegment(segment);
+}
+
+/** Alias kept for mobile callers that refer to meetings as rooms. */
+export const parseRoomIdFromURL = parseMeetingIdFromURL;
+
+/** Extracts a positive integer conversation ID from web or app URLs. */
+export function parseConversationIdFromURL(value: string | null | undefined): number | null {
+  const segment = extractRouteSegment(value, ["allcallall://conversations/", "/conversations/"]);
+  return parsePositiveIntSegment(segment);
+}

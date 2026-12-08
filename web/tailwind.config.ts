@@ -6,14 +6,14 @@ export default {
   theme: {
     extend: {
       colors: {
-        ink: "#17211c",
-        muted: "#5d6a63",
-        line: "#d9e4de",
-        canvas: "#f3f7f4",
-        panel: "#ffffff",
-        brand: "#12372a",
-        accent: "#e9a83a",
-        danger: "#b42318"
+        ink: "rgb(var(--rgb-ink) / <alpha-value>)",
+        muted: "rgb(var(--rgb-muted) / <alpha-value>)",
+        line: "rgb(var(--rgb-line) / <alpha-value>)",
+        canvas: "rgb(var(--rgb-mist) / <alpha-value>)",
+        panel: "rgb(var(--rgb-panel) / <alpha-value>)",
+        brand: "rgb(var(--rgb-forest) / <alpha-value>)",
+        accent: "rgb(var(--rgb-signal) / <alpha-value>)",
+        danger: "rgb(var(--rgb-danger) / <alpha-value>)",
       },
       boxShadow: { panel: "0 1px 2px rgba(16,24,40,.06)" },
     },

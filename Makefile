@@ -174,6 +174,7 @@ test:
 	pnpm --filter allcallall-web test
 	pnpm --filter allcallall-mobile test
 	pnpm --filter allcallall-desktop run check
+	pnpm --filter allcallall-desktop run lint
 
 test-backend:
 	@echo "Running backend tests..."
@@ -335,6 +336,7 @@ verify-full:
 	pnpm --filter allcallall-mobile run lint
 	pnpm --filter allcallall-mobile test
 	pnpm --filter allcallall-desktop run check
+	pnpm --filter allcallall-desktop run lint
 	@if [ ! -d "$(AGENT_RUNTIME_DIR)" ]; then \
 		echo "ERROR: allcallall-agent-runtime is required for verify-full."; \
 		echo "       Clone it as a sibling directory (see AGENTS.md)."; \
@@ -389,9 +391,10 @@ fmt:
 	cd backend && gofmt -w .
 
 lint:
-	@echo "Vetting backend, running backend linters, and linting web + mobile..."
+	@echo "Vetting backend, running backend linters, and linting web + mobile + desktop..."
 	cd backend && go vet ./...
 	cd backend && go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.14.0 run
 	cd backend && go run ./cmd/check-unbounded-find
 	pnpm --filter allcallall-web run lint
 	pnpm --filter allcallall-mobile run lint
+	pnpm --filter allcallall-desktop run lint

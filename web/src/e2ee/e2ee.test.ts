@@ -1,7 +1,15 @@
 import { webcrypto } from "node:crypto";
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 
-import { decryptMessage, deriveSessionKey, encryptMessage, generateEcdhKeyPair } from "./index";
+import {
+  clearIdentityKeyPair,
+  decryptMessage,
+  deriveSessionKey,
+  encryptMessage,
+  generateEcdhKeyPair,
+  loadIdentityKeyPair,
+  storeIdentityKeyPair,
+} from "./index";
 
 // Smoke test for the web bundle: proves the shared implementation is usable
 // from this client and interoperates with an independent AES-GCM
@@ -41,5 +49,31 @@ describe("web e2ee", () => {
     const ciphertext2 = await webcrypto.subtle.encrypt({ name: "AES-GCM", iv: iv2 }, cryptoKey2, new TextEncoder().encode("other direction"));
     const hex = (bytes: Uint8Array) => [...bytes].map((b) => b.toString(16).padStart(2, "0")).join("");
     expect(decryptMessage(key, `v1.${hex(iv2)}.${hex(new Uint8Array(ciphertext2))}`)).toBe("other direction");
+  });
+
+  describe("sessionStorage identity persistence", () => {
+    beforeEach(() => {
+      window.sessionStorage.clear();
+    });
+
+    it("stores, loads, and clears the identity key pair", async () => {
+      const pair = generateEcdhKeyPair();
+      await storeIdentityKeyPair(pair);
+      expect(await loadIdentityKeyPair()).toEqual(pair);
+      await clearIdentityKeyPair();
+      expect(await loadIdentityKeyPair()).toBeNull();
+    });
+
+    it("recovers cleanly from corrupted JSON in sessionStorage", async () => {
+      window.sessionStorage.setItem("e2ee:identity", "{not-valid-json");
+      expect(await loadIdentityKeyPair()).toBeNull();
+      expect(window.sessionStorage.getItem("e2ee:identity")).toBeNull();
+    });
+
+    it("clears incomplete key records lacking required fields", async () => {
+      window.sessionStorage.setItem("e2ee:identity", JSON.stringify({ publicKey: "only-pub" }));
+      expect(await loadIdentityKeyPair()).toBeNull();
+      expect(window.sessionStorage.getItem("e2ee:identity")).toBeNull();
+    });
   });
 });

@@ -116,7 +116,15 @@ export async function apiDownload(path: string, retry401 = true): Promise<{ blob
   if (accessToken) headers.set("Authorization", `Bearer ${accessToken}`);
   if (organizationId) headers.set("X-Organization-ID", String(organizationId));
   const response = await fetch(`${runtimeConfig.apiBaseUrl}${path}`, { headers, credentials: "include" });
-  if (response.status === 401 && retry401) { await refresh(); return apiDownload(path, false); }
+  if (response.status === 401 && retry401) {
+    try {
+      await refresh();
+      return apiDownload(path, false);
+    } catch (error) {
+      setAccessToken(null);
+      throw error;
+    }
+  }
   if (!response.ok) throw await toAPIError(response);
   const disposition = response.headers.get("content-disposition") ?? "";
   const match = disposition.match(/filename="?([^";]+)"?/i);

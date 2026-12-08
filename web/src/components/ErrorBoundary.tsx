@@ -1,4 +1,4 @@
-import React, { Component, ErrorInfo, ReactNode } from 'react';
+import { Component, type ErrorInfo, type ReactNode } from "react";
 
 interface Props {
   children?: ReactNode;
@@ -7,12 +7,13 @@ interface Props {
 
 interface State {
   hasError: boolean;
-  error?: Error;
+  error: Error | null;
 }
 
 export class ErrorBoundary extends Component<Props, State> {
   public state: State = {
-    hasError: false
+    hasError: false,
+    error: null,
   };
 
   public static getDerivedStateFromError(error: Error): State {
@@ -20,8 +21,7 @@ export class ErrorBoundary extends Component<Props, State> {
   }
 
   public componentDidCatch(error: Error, errorInfo: ErrorInfo) {
-    console.error('Uncaught error:', error, errorInfo);
-    // Here you would typically log the error to an error reporting service like Sentry
+    console.error("[ErrorBoundary] Uncaught error:", error, errorInfo);
   }
 
   public render() {
@@ -30,25 +30,21 @@ export class ErrorBoundary extends Component<Props, State> {
         return this.props.fallback;
       }
       return (
-        <div className="flex min-h-screen flex-col items-center justify-center p-4 bg-gray-50 text-gray-900">
-          <div className="max-w-md space-y-4 text-center">
-            <h1 className="text-3xl font-bold text-red-600">Something went wrong</h1>
-            <p className="text-gray-600">
-              An unexpected error has occurred. We've been notified and are looking into it.
-            </p>
+        <main className="grid min-h-screen place-items-center bg-canvas p-6">
+          <section className="w-full max-w-lg rounded-lg border border-line bg-panel p-6 shadow-panel">
+            <h1 className="text-xl font-semibold text-ink">页面加载失败</h1>
             {this.state.error && (
-              <pre className="mt-4 p-4 text-left text-sm bg-gray-200 rounded overflow-auto">
-                {this.state.error.message}
-              </pre>
+              <p className="mt-2 text-sm text-muted">{this.state.error.message}</p>
             )}
             <button
+              type="button"
+              className="button-primary mt-5"
               onClick={() => window.location.reload()}
-              className="mt-6 px-4 py-2 bg-blue-600 text-white font-medium rounded hover:bg-blue-700 transition"
             >
-              Reload Page
+              重新加载
             </button>
-          </div>
-        </div>
+          </section>
+        </main>
       );
     }
 

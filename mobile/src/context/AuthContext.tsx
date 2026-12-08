@@ -177,14 +177,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
   }, []);
 
   const clearState = useCallback(async () => {
-    await clearLocalState();
-    if (Platform.OS === "web") {
-      try {
-        await authApi.logoutSession();
-      } catch {
-        // Local logout must not be blocked by a network failure.
-      }
+    try {
+      await authApi.logoutSession();
+    } catch {
+      // Local logout must not be blocked by a network failure.
     }
+    await clearLocalState();
   }, [clearLocalState]);
 
   const login = useCallback(
