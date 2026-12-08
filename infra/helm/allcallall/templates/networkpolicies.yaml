@@ -24,6 +24,10 @@ spec:
     matchLabels:
       app.kubernetes.io/name: {{ include "allcallall.name" . }}
       app.kubernetes.io/instance: {{ .Release.Name }}
+    matchExpressions:
+      - key: app.kubernetes.io/component
+        operator: NotIn
+        values: [sandbox-job]
   policyTypes: [Egress]
   egress:
     - to:
@@ -356,7 +360,7 @@ spec:
     matchExpressions:
       - key: app.kubernetes.io/component
         operator: In
-        values: [api, rag-runtime]
+        values: [api, agent-runtime, rag-runtime]
   policyTypes: [Ingress]
   ingress:
     - from:
@@ -365,6 +369,8 @@ spec:
               kubernetes.io/metadata.name: {{ .Values.observability.prometheus.namespace }}
       ports:
         - {protocol: TCP, port: 8080}
+        - {protocol: TCP, port: 9090}
+        - {protocol: TCP, port: 8090}
         - {protocol: TCP, port: 8091}
 {{- end }}
 
@@ -386,7 +392,7 @@ spec:
         # backup needs to reach MySQL too: without it the default-deny policy
         # leaves the backup Pod able to resolve DNS but unable to connect, so
         # every scheduled run fails with a connection timeout.
-        values: [api, agent-worker, outbox-worker, migration, sandbox-control-plane, backup]
+        values: [api, agent-worker, outbox-worker, cleanup-worker, migration, sandbox-control-plane, backup]
   policyTypes: [Egress]
   egress:
     {{- range .Values.external.mysql.egressCIDRs }}
@@ -409,7 +415,7 @@ spec:
     matchExpressions:
       - key: app.kubernetes.io/component
         operator: In
-        values: [api, agent-worker, outbox-worker]
+        values: [api, agent-worker, outbox-worker, cleanup-worker]
   policyTypes: [Egress]
   egress:
     {{- range .Values.external.redis.egressCIDRs }}
@@ -455,7 +461,7 @@ spec:
     matchExpressions:
       - key: app.kubernetes.io/component
         operator: In
-        values: [api, agent-worker, outbox-worker]
+        values: [api, agent-worker, outbox-worker, cleanup-worker]
   policyTypes: [Egress]
   egress:
     {{- range .Values.external.providerEgressCIDRs }}
@@ -478,7 +484,7 @@ spec:
     matchExpressions:
       - key: app.kubernetes.io/component
         operator: In
-        values: [api, agent-worker, outbox-worker]
+        values: [api, agent-worker, outbox-worker, cleanup-worker]
   policyTypes: [Egress]
   egress:
     {{- range .Values.observability.otlpEgressCIDRs }}

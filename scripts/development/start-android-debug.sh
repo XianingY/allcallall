@@ -3,7 +3,7 @@
 # AllCallAll Android 真机调试启动脚本
 # Android Real Device Debug Setup Script
 
-set -e
+set -euo pipefail
 
 # 配置
 PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -119,15 +119,13 @@ echo ""
 echo -e "${BLUE}进入移动端目录...${NC}"
 cd "$MOBILE_DIR"
 
+# 注册中断清理陷阱（必须在阻塞的 expo start 之前注册）
+trap 'echo -e "\n${YELLOW}清理资源...${NC}"; exit 0' SIGINT SIGTERM
+
 echo -e "${BLUE}启动 Metro 开发服务器和 Expo CLI...${NC}"
 echo -e "${YELLOW}该服务将运行在前台，请勿关闭此终端窗口。${NC}"
 echo ""
-echo -e "${BLUE}启动命令: npx expo start --dev-client${NC}"
+echo -e "${BLUE}启动命令: pnpm exec expo start --dev-client${NC}"
 echo ""
 
-npx expo start --dev-client
-
-# ============================================================================
-# 清理（如果脚本被中断）
-# ============================================================================
-trap "echo -e \"\n${YELLOW}清理资源...${NC}\"; exit 0" SIGINT SIGTERM
+pnpm exec expo start --dev-client

@@ -3,7 +3,7 @@
 # AllCallAll Docker Compose启动脚本
 # 用于启动MySQL、Redis、Backend和Nginx服务
 
-set -e
+set -euo pipefail
 
 # 颜色定义
 RED='\033[0;31m'
@@ -86,7 +86,7 @@ echo -e "${BLUE}========== 服务验证 ==========${NC}"
 
 # 检查MySQL
 echo -n "检查MySQL... "
-if docker compose exec mysql mysql -uallcallall -pallcallallpass -e "SELECT 1;" > /dev/null 2>&1; then
+if docker compose exec -T -e MYSQL_PWD="${MYSQL_PASSWORD:-}" mysql mysql -u"${MYSQL_USER:-allcallall}" -e "SELECT 1;" > /dev/null 2>&1; then
     echo -e "${GREEN}✓ 正常${NC}"
 else
     echo -e "${RED}✗ 异常${NC}"
@@ -94,7 +94,7 @@ fi
 
 # 检查Redis
 echo -n "检查Redis... "
-if docker compose exec redis redis-cli -a redis_secure_password ping > /dev/null 2>&1; then
+if docker compose exec -T -e REDISCLI_AUTH="${REDIS_PASSWORD:-}" redis redis-cli --no-auth-warning ping > /dev/null 2>&1; then
     echo -e "${GREEN}✓ 正常${NC}"
 else
     echo -e "${RED}✗ 异常${NC}"
@@ -102,7 +102,7 @@ fi
 
 # 检查Backend
 echo -n "检查Backend... "
-if curl -s http://localhost:8080/ping > /dev/null 2>&1; then
+if curl -fsS http://localhost:8080/ping > /dev/null 2>&1; then
     echo -e "${GREEN}✓ 正常${NC}"
 else
     echo -e "${RED}✗ 异常 (可能仍在启动中)${NC}"
@@ -112,13 +112,11 @@ echo ""
 echo -e "${BLUE}========== 服务信息 ==========${NC}"
 echo "MySQL:"
 echo "  地址: localhost:3306"
-echo "  用户: allcallall"
-echo "  密码: $MYSQL_PASSWORD"
-echo "  数据库: allcallall_db"
+echo "  用户: ${MYSQL_USER:-allcallall}"
+echo "  数据库: ${MYSQL_DATABASE:-allcallall_db}"
 echo ""
 echo "Redis:"
 echo "  地址: localhost:6379"
-echo "  密码: $REDIS_PASSWORD"
 echo ""
 echo "Backend API:"
 echo "  地址: http://localhost:8080"
@@ -141,6 +139,6 @@ echo -e "${GREEN}✅ 所有服务已启动!${NC}"
 echo ""
 echo -e "${BLUE}下一步:${NC}"
 echo "1. 验证后端服务: curl http://localhost:8080/ping"
-echo "2. 配置移动端API地址为: http://10.136.17.108:8080"
-echo "3. 构建APK或使用Expo Go进行测试"
+echo "2. 在移动端 .env 中将 EXPO_PUBLIC_API_HTTP 指向本机局域网地址（例如 http://<YOUR_LAN_IP>:8080）"
+echo "3. 构建 Dev Client 或启动 Expo 进行联调"
 echo ""

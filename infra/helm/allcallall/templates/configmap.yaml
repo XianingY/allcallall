@@ -6,6 +6,11 @@ metadata:
     {{- include "allcallall.labels" . | nindent 4 }}
 data:
   APP_ENV: {{ .Values.global.environment | quote }}
+  SECURITY_REQUIRE_TLS: {{ .Values.security.requireTls | quote }}
+  TRUSTED_PROXIES: {{ .Values.security.trustedProxies | quote }}
+  MESSAGE_RETENTION_ENABLED: {{ .Values.privacy.messageRetentionEnabled | quote }}
+  MESSAGE_RECALL_ENABLED: {{ .Values.privacy.messageRecallEnabled | quote }}
+  MESSAGE_ERASURE_ENABLED: {{ .Values.privacy.messageErasureEnabled | quote }}
   REDIS_ADDR: {{ .Values.external.redis.address | quote }}
   OPENBAO_ADDR: {{ .Values.external.openbao.address | quote }}
   MCP_PLATFORM_ENABLED: {{ .Values.features.mcpPlatformEnabled | quote }}

@@ -47,7 +47,7 @@ k6 run -e BASE_URL=https://api.allcallall.example.com \
 
 - 压测期间观察 `/api/v1/metrics`（Prometheus）的 `http_requests_total`、
   `go_goroutines`、`process_resident_memory_bytes`，定位瓶颈。
-- 配合 HPA（`infra/k8s/hpa.yaml`）：在 plateau 阶段确认副本能按 CPU/QPS 自动扩容，
+- 配合 HPA（`infra/helm/allcallall/templates/autoscaling.yaml`）：在 plateau 阶段确认副本能按 CPU/QPS 自动扩容，
   且新副本跨 AZ 打散（`topologySpreadConstraints`）。
 - 压测后检查 SLA 状态页历史与各组件 latency，写入 Phase 4 的容量评审记录。
 

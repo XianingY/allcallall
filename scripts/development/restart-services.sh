@@ -3,7 +3,7 @@
 # AllCallAll 服务重启脚本
 # Restart backend and database services
 
-set -e
+set -euo pipefail
 
 PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$PROJECT_ROOT"
@@ -57,10 +57,15 @@ echo ""
 echo "【步骤 4】启动后端服务..."
 cd "$PROJECT_ROOT/backend"
 
-# 设置环境变量
-export MAIL_PASSWORD=$(grep MAIL_PASSWORD ../.env | cut -d= -f2)
-export CONFIG_PATH=./configs/config.yaml
-export GOPROXY=https://goproxy.cn,direct
+# 加载根目录 .env 中的必需环境变量（MYSQL_PASSWORD、JWT_SECRET、MAIL_PASSWORD 等）
+if [ -f "$PROJECT_ROOT/.env" ]; then
+    set -a
+    # shellcheck source=/dev/null
+    source "$PROJECT_ROOT/.env"
+    set +a
+fi
+export CONFIG_PATH="${CONFIG_PATH:-./configs/config.yaml}"
+export GOPROXY="${GOPROXY:-https://proxy.golang.org,direct}"
 
 # 启动后端
 nohup go run cmd/server/main.go > backend.log 2>&1 &

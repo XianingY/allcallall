@@ -3,7 +3,8 @@
 # 密码修改功能测试脚本
 # Change Password Feature Test Script
 
-set -e
+set -euo pipefail
+FAILURES=0
 
 # 配置
 API_HOST="${API_HOST:-http://localhost:8080}"
@@ -87,6 +88,7 @@ if echo "$ERROR_RESPONSE" | grep -q "invalid old password"; then
   echo -e "${GREEN}✓ 正确地拒绝了错误的旧密码${NC}"
 else
   echo -e "${RED}❌ 没有正确处理错误的旧密码${NC}"
+  FAILURES=$((FAILURES + 1))
 fi
 echo ""
 
@@ -107,6 +109,7 @@ if echo "$WEAK_RESPONSE" | grep -q "letters and numbers"; then
   echo -e "${GREEN}✓ 正确地拒绝了强度不足的密码${NC}"
 else
   echo -e "${RED}❌ 没有正确验证密码强度${NC}"
+  FAILURES=$((FAILURES + 1))
 fi
 echo ""
 
@@ -127,6 +130,7 @@ if echo "$SHORT_RESPONSE" | grep -q "at least 8 characters"; then
   echo -e "${GREEN}✓ 正确地拒绝了过短的密码${NC}"
 else
   echo -e "${RED}❌ 没有正确验证密码长度${NC}"
+  FAILURES=$((FAILURES + 1))
 fi
 echo ""
 
@@ -147,6 +151,7 @@ if echo "$SPECIAL_RESPONSE" | grep -q "special characters"; then
   echo -e "${GREEN}✓ 正确地拒绝了包含特殊字符的密码${NC}"
 else
   echo -e "${RED}❌ 没有正确处理特殊字符验证${NC}"
+  FAILURES=$((FAILURES + 1))
 fi
 echo ""
 
@@ -167,9 +172,15 @@ if echo "$MISMATCH_RESPONSE" | grep -q "do not match"; then
   echo -e "${GREEN}✓ 正确地检测到密码不匹配${NC}"
 else
   echo -e "${RED}❌ 没有正确检测密码不匹配${NC}"
+  FAILURES=$((FAILURES + 1))
 fi
 echo ""
 
 echo "======================================"
+if [ "$FAILURES" -gt 0 ]; then
+  echo -e "${RED}❌ 共 ${FAILURES} 项测试失败!${NC}"
+  echo "======================================"
+  exit 1
+fi
 echo -e "${GREEN}✓ 所有测试完成!${NC}"
 echo "======================================"

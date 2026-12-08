@@ -23,7 +23,7 @@ services:
     # so it may not be running at all. Prometheus starts either way and only
     # logs that it cannot reach it.
     ports:
-      - "9090:9090"
+      - "127.0.0.1:9090:9090"
     networks:
       - allcallall_network
     restart: unless-stopped
@@ -64,7 +64,7 @@ services:
       - ./observability/render-alertmanager.sh:/etc/alertmanager/render-alertmanager.sh:ro
       - alertmanager_data:/alertmanager
     ports:
-      - "9093:9093"
+      - "127.0.0.1:9093:9093"
     networks:
       - allcallall_network
     restart: unless-stopped
@@ -76,7 +76,7 @@ services:
       - ./observability/loki.yml:/etc/loki/loki.yml:ro
       - loki_data:/loki
     ports:
-      - "3100:3100"
+      - "127.0.0.1:3100:3100"
     networks:
       - allcallall_network
     restart: unless-stopped
@@ -96,12 +96,12 @@ services:
     image: grafana/grafana:11.1.0
     environment:
       GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
-      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?required}
     volumes:
       - ./observability/grafana/provisioning:/etc/grafana/provisioning:ro
       - grafana_data:/var/lib/grafana
     ports:
-      - "3000:3000"
+      - "127.0.0.1:3000:3000"
     depends_on:
       - prometheus
       - loki

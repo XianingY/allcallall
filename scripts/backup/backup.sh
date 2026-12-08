@@ -36,9 +36,27 @@ die() { printf '[backup][ERROR] %s\n' "$*" >&2; exit 1; }
 
 [ -n "${MYSQL_ROOT_PASSWORD:-}" ] || die "MYSQL_ROOT_PASSWORD is not set (it is required for mysqldump)."
 
-mysql_auth=(-uroot -p"${MYSQL_ROOT_PASSWORD}")
-redis_cli_auth=()
-[ -n "${REDIS_PASSWORD:-}" ] && redis_cli_auth=(-a "${REDIS_PASSWORD}")
+if ! command -v docker >/dev/null 2>&1; then
+  die "docker is required to reach the mysql/redis containers."
+fi
+
+resolve_container() {
+  local name="$1"
+  if docker container inspect "${name}" >/dev/null 2>&1; then
+    printf '%s' "${name}"
+    return 0
+  fi
+  local cid
+  cid="$(docker compose ps -q "${name}" 2>/dev/null | head -n 1 || true)"
+  if [ -n "${cid}" ]; then
+    printf '%s' "${cid}"
+    return 0
+  fi
+  die "container '${name}' not found (set MYSQL_CONTAINER / REDIS_CONTAINER or run from the compose directory)"
+}
+
+MYSQL_CID="$(resolve_container "${MYSQL_CONTAINER}")"
+REDIS_CID="$(resolve_container "${REDIS_CONTAINER}")"
 
 # ---- prepare ----
 TIMESTAMP="$(date +%Y%m%d-%H%M%S)"
@@ -48,35 +66,31 @@ mkdir -p "${DEST}"
 SQL_FILE="${DEST}/mysql.sql.gz"
 RDB_FILE="${DEST}/redis.rdb"
 
-if ! command -v docker >/dev/null 2>&1; then
-  die "docker is required to reach the mysql/redis containers."
-fi
-
 # ---- MySQL ----
 log "Dumping all MySQL databases -> ${SQL_FILE}"
-docker exec "${MYSQL_CONTAINER}" \
-  mysqldump "${mysql_auth[@]}" --all-databases --single-transaction --routines --events --quick \
+docker exec -e MYSQL_PWD="${MYSQL_ROOT_PASSWORD}" "${MYSQL_CID}" \
+  mysqldump -uroot --all-databases --single-transaction --routines --events --quick \
   | gzip > "${SQL_FILE}"
 log "MySQL dump complete ($(du -h "${SQL_FILE}" | cut -f1))."
 
 # ---- Redis ----
 log "Triggering Redis BGSAVE on ${REDIS_CONTAINER}"
-docker exec "${REDIS_CONTAINER}" redis-cli "${redis_cli_auth[@]}" BGSAVE >/dev/null
+docker exec -e REDISCLI_AUTH="${REDIS_PASSWORD}" "${REDIS_CID}" redis-cli --no-auth-warning BGSAVE >/dev/null
 
 # Wait for the background save to finish.
 for _ in $(seq 1 30); do
-  in_progress="$(docker exec "${REDIS_CONTAINER}" redis-cli "${redis_cli_auth[@]}" INFO persistence 2>/dev/null \
+  in_progress="$(docker exec -e REDISCLI_AUTH="${REDIS_PASSWORD}" "${REDIS_CID}" redis-cli --no-auth-warning INFO persistence 2>/dev/null \
     | awk -F: '/^rdb_bgsave_in_progress:/{gsub(/\r/,"",$2); print $2}')"
   [ "${in_progress:-0}" = "0" ] && break
   sleep 1
 done
 
-last_status="$(docker exec "${REDIS_CONTAINER}" redis-cli "${redis_cli_auth[@]}" INFO persistence 2>/dev/null \
+last_status="$(docker exec -e REDISCLI_AUTH="${REDIS_PASSWORD}" "${REDIS_CID}" redis-cli --no-auth-warning INFO persistence 2>/dev/null \
   | awk -F: '/^rdb_last_bgsave_status:/{gsub(/\r/,"",$2); print $2}')"
 [ "${last_status:-ok}" = "ok" ] || die "Redis BGSAVE reported status '${last_status}'."
 
 log "Copying Redis RDB -> ${RDB_FILE}"
-docker cp "${REDIS_CONTAINER}:/data/dump.rdb" "${RDB_FILE}" >/dev/null
+docker cp "${REDIS_CID}:/data/dump.rdb" "${RDB_FILE}" >/dev/null
 log "Redis snapshot complete ($(du -h "${RDB_FILE}" | cut -f1))."
 
 # ---- optional S3 upload ----

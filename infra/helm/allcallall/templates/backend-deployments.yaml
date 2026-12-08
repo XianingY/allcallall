@@ -4,6 +4,9 @@
       (dict "name" "agent-worker" "values" .Values.components.agentWorker "command" (list "/app/agent-worker") "http" false)
       (dict "name" "outbox-worker" "values" .Values.components.outboxWorker "command" (list "/app/outbox-worker") "http" false)
 }}
+{{- if .Values.components.cleanupWorker.enabled }}
+{{- $workloads = append $workloads (dict "name" "cleanup-worker" "values" .Values.components.cleanupWorker "command" (list "/app/cleanup-worker") "http" false) }}
+{{- end }}
 {{- range $workload := $workloads }}
 ---
 apiVersion: apps/v1
@@ -191,6 +194,13 @@ spec:
       # before SIGKILL - a Pod killed mid-drain cuts the connections it was
       # trying to hand over, which is the thing this is meant to prevent.
       terminationGracePeriodSeconds: 45
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              {{- include "allcallall.selectorLabels" (dict "Release" $root.Release "Chart" $root.Chart "Values" $root.Values "component" $workload.name) | nindent 14 }}
       {{- with $root.Values.nodeSelector }}
       nodeSelector:
         {{- toYaml . | nindent 8 }}

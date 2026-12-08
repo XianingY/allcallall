@@ -10,44 +10,62 @@ services:
   redis1:
     image: redis:7
     container_name: allcallall-redis1
-    command: ["redis-server", "--requirepass", "${REDIS_PASSWORD}", "--appendonly", "yes"]
-    ports: ["6379"]
+    command: ["redis-server", "--requirepass", "${REDIS_PASSWORD:?required}", "--masterauth", "${REDIS_PASSWORD:?required}", "--appendonly", "yes"]
+    ports: ["127.0.0.1:6379:6379"]
     volumes: ["redis1-data:/data"]
 
   redis2:
     image: redis:7
     container_name: allcallall-redis2
-    command: ["redis-server", "--requirepass", "${REDIS_PASSWORD}", "--appendonly", "yes", "--replicaof", "redis1", "6379"]
+    command: ["redis-server", "--requirepass", "${REDIS_PASSWORD:?required}", "--masterauth", "${REDIS_PASSWORD:?required}", "--appendonly", "yes", "--replicaof", "redis1", "6379"]
     volumes: ["redis2-data:/data"]
     depends_on: [redis1]
 
   redis3:
     image: redis:7
     container_name: allcallall-redis3
-    command: ["redis-server", "--requirepass", "${REDIS_PASSWORD}", "--appendonly", "yes", "--replicaof", "redis1", "6379"]
+    command: ["redis-server", "--requirepass", "${REDIS_PASSWORD:?required}", "--masterauth", "${REDIS_PASSWORD:?required}", "--appendonly", "yes", "--replicaof", "redis1", "6379"]
     volumes: ["redis3-data:/data"]
     depends_on: [redis1]
 
   sentinel1:
     image: redis:7
     container_name: allcallall-sentinel1
-    command: ["redis-sentinel", "/etc/redis/sentinel.conf"]
-    volumes: ["./sentinel.conf:/etc/redis/sentinel.conf:ro"]
-    ports: ["26379"]
+    environment:
+      REDIS_PASSWORD: "${REDIS_PASSWORD:?required}"
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        awk 'BEGIN{r=ENVIRON["REDIS_PASSWORD"]} {while((i=index($$0,"__REDIS_PASSWORD__"))>0){$$0=substr($$0,1,i-1) r substr($$0,i+18)} print}' /etc/redis/sentinel.conf.tmpl > /tmp/sentinel.conf
+        exec redis-sentinel /tmp/sentinel.conf
+    volumes: ["./sentinel.conf:/etc/redis/sentinel.conf.tmpl:ro"]
+    ports: ["127.0.0.1:26379:26379"]
     depends_on: [redis1, redis2, redis3]
 
   sentinel2:
     image: redis:7
     container_name: allcallall-sentinel2
-    command: ["redis-sentinel", "/etc/redis/sentinel.conf"]
-    volumes: ["./sentinel.conf:/etc/redis/sentinel.conf:ro"]
+    environment:
+      REDIS_PASSWORD: "${REDIS_PASSWORD:?required}"
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        awk 'BEGIN{r=ENVIRON["REDIS_PASSWORD"]} {while((i=index($$0,"__REDIS_PASSWORD__"))>0){$$0=substr($$0,1,i-1) r substr($$0,i+18)} print}' /etc/redis/sentinel.conf.tmpl > /tmp/sentinel.conf
+        exec redis-sentinel /tmp/sentinel.conf
+    volumes: ["./sentinel.conf:/etc/redis/sentinel.conf.tmpl:ro"]
     depends_on: [redis1, redis2, redis3]
 
   sentinel3:
     image: redis:7
     container_name: allcallall-sentinel3
-    command: ["redis-sentinel", "/etc/redis/sentinel.conf"]
-    volumes: ["./sentinel.conf:/etc/redis/sentinel.conf:ro"]
+    environment:
+      REDIS_PASSWORD: "${REDIS_PASSWORD:?required}"
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        awk 'BEGIN{r=ENVIRON["REDIS_PASSWORD"]} {while((i=index($$0,"__REDIS_PASSWORD__"))>0){$$0=substr($$0,1,i-1) r substr($$0,i+18)} print}' /etc/redis/sentinel.conf.tmpl > /tmp/sentinel.conf
+        exec redis-sentinel /tmp/sentinel.conf
+    volumes: ["./sentinel.conf:/etc/redis/sentinel.conf.tmpl:ro"]
     depends_on: [redis1, redis2, redis3]
 
 volumes:

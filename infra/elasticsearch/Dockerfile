@@ -1,5 +1,6 @@
 ARG ELASTICSEARCH_VERSION=8.19.22
-FROM docker.elastic.co/elasticsearch/elasticsearch:${ELASTICSEARCH_VERSION}
+ARG ELASTICSEARCH_DIGEST=sha256:e98f9c3b09beb2fbb9eaf667d602df3f0e00bd3644138b8458dc17ba1a675595
+FROM docker.elastic.co/elasticsearch/elasticsearch:${ELASTICSEARCH_VERSION}@${ELASTICSEARCH_DIGEST}
 
 ARG ELASTICSEARCH_VERSION=8.19.22
 ARG IK_PLUGIN_SHA512=bebaf536b4d4f41e0ca34a872b9513381bba86728e5143557e9b2e7f6060a565e71436d87068c0d1aad8545323fb5dab7faa99e2c995f1680c88770a7604ceef
@@ -62,3 +63,6 @@ RUN curl --fail --silent --show-error --location \
     && bin/elasticsearch-plugin install --batch file:///tmp/analysis-ik.zip \
     && bin/elasticsearch-plugin list | grep --fixed-strings --line-regexp analysis-ik \
     && rm --force /tmp/analysis-ik.zip
+
+HEALTHCHECK --interval=30s --timeout=10s --start-period=60s --retries=5 \
+    CMD curl --fail --silent http://127.0.0.1:9200/_cluster/health >/dev/null || exit 1

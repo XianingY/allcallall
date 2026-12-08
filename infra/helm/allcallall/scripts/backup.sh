@@ -109,13 +109,15 @@ rotate() {
 
 ship_offsite() {
   [[ -z "${OFFSITE_CMD:-}" ]] && return 0
-  # shellcheck disable=SC2059
-  local cmd
-  cmd="$(printf "${OFFSITE_CMD}" "${ARCHIVE}")"
-  log "shipping offsite: ${cmd}"
+  local -a raw_parts=() cmd_parts=()
+  read -r -a raw_parts <<< "${OFFSITE_CMD}"
+  for token in "${raw_parts[@]}"; do
+    cmd_parts+=("${token//%s/${ARCHIVE}}")
+  done
+  log "shipping offsite: ${cmd_parts[*]}"
   # Non-fatal on purpose: the local copy is the source of truth, and a flaky
   # object store must not turn a successful backup into a failed job.
-  eval "${cmd}" || log "WARN: offsite ship failed (non-fatal)"
+  "${cmd_parts[@]}" || log "WARN: offsite ship failed (non-fatal)"
 }
 
 main() {

@@ -132,8 +132,8 @@ if [[ "$PROFILE" == "controlled" || "$PROFILE" == "networked" ]]; then
   fi
   TOPOLOGY+="backend=$BASE_URL"
 
-  # Check Agent Runtime reachability (common default: port 8000)
-  AGENT_RUNTIME_URL="${AGENT_RUNTIME_URL:-http://127.0.0.1:8000}"
+  # Check Agent Runtime reachability (default port: 8090)
+  AGENT_RUNTIME_URL="${AGENT_RUNTIME_URL:-http://127.0.0.1:8090}"
   if curl -sf -o /dev/null --max-time 3 "$AGENT_RUNTIME_URL/health" 2>/dev/null; then
     TOPOLOGY+=" agent_runtime=$AGENT_RUNTIME_URL"
   else
@@ -141,8 +141,8 @@ if [[ "$PROFILE" == "controlled" || "$PROFILE" == "networked" ]]; then
     TOPOLOGY+=" agent_runtime=unreachable"
   fi
 
-  # Check RAG Runtime reachability (common default: port 8001)
-  RAG_RUNTIME_URL="${RAG_RUNTIME_URL:-http://127.0.0.1:8001}"
+  # Check RAG Runtime reachability (default port: 8091)
+  RAG_RUNTIME_URL="${RAG_RUNTIME_URL:-http://127.0.0.1:8091}"
   if curl -sf -o /dev/null --max-time 3 "$RAG_RUNTIME_URL/health" 2>/dev/null; then
     TOPOLOGY+=" rag_runtime=$RAG_RUNTIME_URL"
   else

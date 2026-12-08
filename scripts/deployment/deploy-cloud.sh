@@ -3,8 +3,8 @@
 # AllCallAll 云服务器自动部署脚本
 # Automated Cloud Deployment Script
 # 使用方法: bash deploy-cloud.sh <server-ip> [domain-name] [work-dir] [repo-url]
-# Usage: bash deploy-cloud.sh 121.40.22.172
-#        bash deploy-cloud.sh 121.40.22.172 api.example.com /opt/allcallall git@github.com:example/AllCallAll.git
+# Usage: bash deploy-cloud.sh 203.0.113.10
+#        bash deploy-cloud.sh 203.0.113.10 api.example.com /opt/allcallall git@github.com:example/AllCallAll.git
 
 set -Eeuo pipefail
 
@@ -24,8 +24,8 @@ trap 'on_error "${LINENO}" "$?"' ERR
 
 usage() {
     echo -e "${RED}使用方法: bash deploy-cloud.sh <server-ip> [domain-name] [work-dir] [repo-url]${NC}"
-    echo -e "${YELLOW}示例: bash deploy-cloud.sh 81.68.168.207 api.allcall.com /opt/myapp git@github.com:your-org/allcallall.git${NC}"
-    echo -e "${YELLOW}也可通过环境变量设置: WORK_DIR=/opt/myapp REPO_URL=git@github.com:your-org/allcallall.git bash deploy-cloud.sh 81.68.168.207${NC}"
+    echo -e "${YELLOW}示例: bash deploy-cloud.sh 203.0.113.10 api.example.com /opt/myapp git@github.com:your-org/allcallall.git${NC}"
+    echo -e "${YELLOW}也可通过环境变量设置: WORK_DIR=/opt/myapp REPO_URL=git@github.com:your-org/allcallall.git bash deploy-cloud.sh 203.0.113.10${NC}"
 }
 
 detect_compose_cmd() {
@@ -170,8 +170,11 @@ fi
 echo -e "${BLUE}[5/8] 创建环境配置...${NC}"
 
 if [ -f "$WORK_DIR/.env" ]; then
+    chmod 600 "$WORK_DIR/.env"
     echo -e "${YELLOW}⚠ $WORK_DIR/.env 已存在，跳过自动生成（保留现有密钥）${NC}"
 else
+(
+umask 077
 cat > "$WORK_DIR/.env" << EOF
 # Database
 MYSQL_ROOT_PASSWORD=$(openssl rand -base64 32)
@@ -192,8 +195,10 @@ MAIL_PASSWORD=your_qq_email_auth_code
 # FCM (optional)
 FCM_SERVICE_ACCOUNT_PATH=/opt/allcallall/secrets/firebase-service-account.json
 EOF
+)
+chmod 600 "$WORK_DIR/.env"
 
-echo -e "${GREEN}✓ .env 文件已创建 (请手动编辑邮箱授权码)${NC}"
+echo -e "${GREEN}✓ .env 文件已创建 (权限 600；请手动编辑邮箱授权码)${NC}"
 fi
 
 # docker compose 默认从当前目录读取 .env；为了在 infra/ 下执行时也能生效，创建一个软链接
@@ -266,12 +271,9 @@ if [ -n "$DOMAIN_NAME" ]; then
     NGINX_SERVER_NAME="$DOMAIN_NAME"
 fi
 
-# 将 infra/nginx.conf 的 server_name 更新为当前 server ip/domain
-if [ -f "$WORK_DIR/infra/nginx.conf" ]; then
-    sed -i "s/^\s*server_name\s\+.*;\s*$/    server_name ${NGINX_SERVER_NAME};/" "$WORK_DIR/infra/nginx.conf" || true
-fi
-
-echo -e "${GREEN}✓ infra/nginx.conf 已更新 (server_name=${NGINX_SERVER_NAME})${NC}"
+# infra/nginx.conf 默认使用 `server_name _;` 匹配任意主机名，不再就地改写已跟踪文件，
+# 避免污染 git 工作区。如需限定特定域名，请在反代层或独立 override 配置中设置。
+echo -e "${GREEN}✓ Nginx 将使用 server_name _（目标访问地址=${NGINX_SERVER_NAME}）${NC}"
 
 if [ -f "$WORK_DIR/infra/docker-compose.production.yml" ]; then
     echo -e "${GREEN}✓ 检测到 infra/docker-compose.production.yml（生产端口策略就绪）${NC}"
@@ -338,5 +340,5 @@ else
 fi
 echo ""
 echo -e "${YELLOW}更多信息请查看:${NC}"
-echo "   $WORK_DIR/docs/deployment/deployment-guide.md"
+echo "   $WORK_DIR/docs/guides/deployment/deployment-guide.md"
 echo ""

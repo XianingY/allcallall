@@ -86,9 +86,8 @@ Restore is handled by `scripts/backup/restore.sh`. See [backup/README.md](./back
 
 ## Kubernetes and Helm
 
-- `k8s/`: multi-AZ manifests for the API (namespace, configmap, secret template,
-  deployment, service, HPA). See [k8s/README.md](./k8s/README.md).
-- `helm/allcallall/`: the packaged chart. Start from
+- `helm/allcallall/`: the canonical packaged chart (deployments, services, HPA,
+  PDB, NetworkPolicies, Ingress, migration job, and backup CronJob). Start from
   `values-production.example.yaml` rather than editing `values.yaml` in place.
 
 ```bash

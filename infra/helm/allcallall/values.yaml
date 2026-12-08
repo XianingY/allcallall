@@ -107,6 +107,16 @@ features:
   langgraphMysqlCheckpointEnabled: true
   legacyGoRuntimeEnabled: true
 
+security:
+  requireTls: true
+  # Cluster-internal ingress / pod CIDRs whose X-Forwarded-Proto headers are trusted.
+  trustedProxies: "127.0.0.1/32,::1/128,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16"
+
+privacy:
+  messageRetentionEnabled: true
+  messageRecallEnabled: true
+  messageErasureEnabled: true
+
 platform:
   limits:
     personalInstallationsPerUser: 5
@@ -246,6 +256,12 @@ components:
       #     targetAverageValue: "2"
       externalMetrics: []
     pdb: {enabled: true, minAvailable: 1}
+  cleanupWorker:
+    enabled: false
+    replicas: 1
+    resources:
+      requests: {cpu: 100m, memory: 128Mi}
+      limits: {cpu: 500m, memory: 512Mi}
   agentRuntime:
     replicas: 2
     resources:
@@ -426,6 +442,7 @@ logging:
       cpu: 50m
       memory: 128Mi
     limits:
+      cpu: 200m
       memory: 256Mi
   # Escape hatch for node-level files outside /var/log/containers, e.g. kernel
   # messages or a kubelet log. Structured as additional promtail scrape_configs.
@@ -434,7 +451,10 @@ logging:
 ingress:
   enabled: false
   className: nginx
-  annotations: {}
+  annotations:
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "3600"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "3600"
+    nginx.ingress.kubernetes.io/proxy-body-size: "26m"
   webHost: app.example.com
   apiHost: api.example.com
   tls: []

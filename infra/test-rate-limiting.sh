@@ -1,22 +1,25 @@
-#!/bin/bash
-# infra/test-rate-limiting.sh
+#!/usr/bin/env bash
+# infra/test-rate-limiting.sh — verify Nginx / API rate limiting on a non-probe endpoint.
+set -euo pipefail
 
-# Start nginx with rate limiting
+TARGET_URL="${TARGET_URL:-http://localhost/api/v1/app/version-check?platform=ios&version=1.0.0}"
+REQUESTS="${REQUESTS:-150}"
+
 docker compose -f infra/docker-compose.yml up -d nginx
 
-# Send 100 requests rapidly
-echo "Testing rate limiting..."
-for i in {1..100}; do
-  response=$(curl -s -o /dev/null -w "%{http_code}" http://localhost/api/v1/health)
-  echo "Request $i: $response"
-  
-  # Check if we hit rate limit (429)
-  if [ "$response" == "429" ]; then
-    echo "Rate limiting working - got 429 on request $i"
+echo "Testing rate limiting against ${TARGET_URL} (${REQUESTS} requests)..."
+limited=0
+for i in $(seq 1 "${REQUESTS}"); do
+  response="$(curl -s -o /dev/null -w "%{http_code}" "${TARGET_URL}")"
+  echo "Request ${i}: ${response}"
+  if [[ "${response}" == "429" || "${response}" == "503" ]]; then
+    echo "Rate limiting working — got ${response} on request ${i}"
+    limited=1
     break
   fi
 done
 
-# Verify upstream keepalive
-echo "Checking upstream keepalive..."
-docker exec allcallall-nginx-1 cat /var/log/nginx/access.log | grep "keepalive" | tail -5
+if [[ "${limited}" -ne 1 ]]; then
+  echo "ERROR: sent ${REQUESTS} requests without observing HTTP 429/503" >&2
+  exit 1
+fi

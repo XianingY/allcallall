@@ -22,7 +22,9 @@ fi
 sha="$(git rev-parse HEAD)"
 tmp="$(mktemp)"
 awk -v sha="$sha" '
-  !done && /^    sha:/ { sub(/sha: .*/, "sha: " sha); done=1 }
+  /^  allcallall:/ { in_main=1; print; next }
+  in_main && /^  [^ ]/ { in_main=0 }
+  in_main && !done && /^    sha:/ { sub(/sha: .*/, "sha: " sha); done=1 }
   { print }
 ' "$manifest" > "$tmp"
 mv "$tmp" "$manifest"

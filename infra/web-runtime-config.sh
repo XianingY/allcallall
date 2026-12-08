@@ -2,7 +2,16 @@
 set -eu
 
 js_string() {
-  printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g'
+  awk 'BEGIN {
+    s = ARGV[1]
+    gsub(/\\/, "\\\\", s)
+    gsub(/"/, "\\\"", s)
+    gsub(/\r/, "\\r", s)
+    gsub(/\n/, "\\n", s)
+    gsub(/</, "\\u003c", s)
+    gsub(/>/, "\\u003e", s)
+    printf "%s", s
+  }' "$1"
 }
 
 cat > /usr/share/nginx/html/config.js <<EOF

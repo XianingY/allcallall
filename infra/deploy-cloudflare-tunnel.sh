@@ -102,7 +102,9 @@ fi
 
 log_info "初始化项目..."
 
-# 创建生产环境变量文件（供 docker compose 读取）
+# 创建生产环境变量文件（供 docker compose 读取，严格限制 600 权限）
+(
+umask 077
 cat > "${DEPLOY_DIR}/.env" << EOF
 # 数据库配置
 MYSQL_ROOT_PASSWORD=${MYSQL_PASSWORD}
@@ -120,6 +122,8 @@ MAIL_PASSWORD=your_qq_email_auth_code
 # FCM 配置（可选）
 FCM_SERVICE_ACCOUNT_PATH=/opt/allcallall/secrets/firebase-service-account.json
 EOF
+)
+chmod 600 "${DEPLOY_DIR}/.env"
 
 # 让在 infra/ 目录执行 compose 时也能读取到同一份环境变量
 ln -sf ../.env "${DEPLOY_DIR}/infra/.env" 2>/dev/null || true
@@ -239,9 +243,9 @@ set -a
 source ../.env
 set +a
 
-# 备份 MySQL
-docker compose -f docker-compose.production.yml exec -T mysql \
-  mysqldump -uroot -p"\${MYSQL_ROOT_PASSWORD}" allcallall_db \
+# 备份 MySQL（通过 MYSQL_PWD 传密码，避免出现在进程命令行参数中）
+docker compose -f docker-compose.production.yml exec -T -e MYSQL_PWD="\${MYSQL_ROOT_PASSWORD}" mysql \
+  mysqldump -uroot --single-transaction allcallall_db \
   | gzip > "\$BACKUP_DIR/allcallall_db_\$(date +%Y%m%d_%H%M%S).sql.gz"
 
 # 保留最近7天的备份
@@ -252,8 +256,8 @@ EOF
 
 chmod +x "${DEPLOY_DIR}/scripts/backup.sh"
 
-# 添加定时任务
-(crontab -l 2>/dev/null; echo "0 2 * * * ${DEPLOY_DIR}/scripts/backup.sh") | crontab -
+# 幂等添加定时任务（去重后写入）
+(crontab -l 2>/dev/null | grep -Fv "${DEPLOY_DIR}/scripts/backup.sh" || true; echo "0 2 * * * ${DEPLOY_DIR}/scripts/backup.sh") | crontab -
 
 log_info "备份脚本已配置"
 

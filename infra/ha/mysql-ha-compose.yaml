@@ -29,8 +29,8 @@ services:
       - --group_replication_group_seeds=mysql1:33061,mysql2:33061,mysql3:33061
       - --group_replication_bootstrap_group=OFF
     environment:
-      MYSQL_ROOT_PASSWORD: "${MYSQL_ROOT_PASSWORD}"
-      MYSQL_DATABASE: allcallall
+      MYSQL_ROOT_PASSWORD: "${MYSQL_ROOT_PASSWORD:?required}"
+      MYSQL_DATABASE: allcallall_db
     ports: ["3306"]
     volumes:
       - mysql1-data:/var/lib/mysql

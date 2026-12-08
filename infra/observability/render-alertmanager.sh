@@ -22,11 +22,27 @@ for var in ALERTMANAGER_WEBHOOK_URL ALERTMANAGER_WEBHOOK_URL_CRITICAL ALERTMANAG
   fi
 done
 
-sed \
-  -e "s|__ALERTMANAGER_WEBHOOK_URL__|${ALERTMANAGER_WEBHOOK_URL}|g" \
-  -e "s|__ALERTMANAGER_WEBHOOK_URL_CRITICAL__|${ALERTMANAGER_WEBHOOK_URL_CRITICAL}|g" \
-  -e "s|__ALERTMANAGER_WEBHOOK_URL_SECURITY__|${ALERTMANAGER_WEBHOOK_URL_SECURITY}|g" \
-  "$TEMPLATE" > "$OUTPUT"
+# Literal string replacement via awk index/substr so webhook URLs containing
+# `&`, `|`, or `\` (common in query strings) are never interpreted as regex/sed
+# metacharacters.
+awk '
+function replace_literal(str, target, repl,    idx, tlen, out) {
+  tlen = length(target)
+  out = ""
+  while ((idx = index(str, target)) > 0) {
+    out = out substr(str, 1, idx - 1) repl
+    str = substr(str, idx + tlen)
+  }
+  return out str
+}
+{
+  line = $0
+  line = replace_literal(line, "__ALERTMANAGER_WEBHOOK_URL__", ENVIRON["ALERTMANAGER_WEBHOOK_URL"])
+  line = replace_literal(line, "__ALERTMANAGER_WEBHOOK_URL_CRITICAL__", ENVIRON["ALERTMANAGER_WEBHOOK_URL_CRITICAL"])
+  line = replace_literal(line, "__ALERTMANAGER_WEBHOOK_URL_SECURITY__", ENVIRON["ALERTMANAGER_WEBHOOK_URL_SECURITY"])
+  print line
+}
+' "$TEMPLATE" > "$OUTPUT"
 
 # Defence in depth: an unsubstituted placeholder would be posted to as a URL.
 if grep -q "__ALERTMANAGER_" "$OUTPUT"; then

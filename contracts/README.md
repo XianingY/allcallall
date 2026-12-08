@@ -15,10 +15,9 @@ The authoritative contract artifacts live in the standalone repository:
   fixtures used by the runtime's own contract checks (`make contracts-check`).
 - `allcallall-agent-runtime/contracts/README.md` — runtime-side contract notes.
 
-This main repository's `contracts/fixtures/` contains **legacy sample payloads**
-(`agent_run_request.json`, `agent_run_response.json`, `rag_retrieval_request.json`,
-`rag_retrieval_response.json`). They are kept for reference only and are **not**
-referenced by the Go build or tests; treat the standalone repo as canonical.
+This main repository does **not** duplicate JSON Schemas or fixtures locally;
+treat the standalone `allcallall-agent-runtime` repository as the single
+canonical source of truth.
 
 ## Governance rule
 
@@ -27,10 +26,9 @@ referenced by the Go build or tests; treat the standalone repo as canonical.
 2. The Go backend MUST stay wire-compatible with those schemas; the Python
    runtimes validate outbound/inbound payloads against them (`make contracts-check`).
 3. The in-tree `agent-runtime/`, `rag-runtime/`, `shared/`, `sandbox-runner/`,
-   and `interview-mcp/` Python directories were **removed** from this main
-   repository (they were stale mirrors; each carried a `DEPRECATED.md`). The
-   deployed runtime is built exclusively from the standalone repository. The
-   Python runtimes are checked out as a sibling `allcallall-agent-runtime/`
+   and `interview-mcp/` Python directories and legacy fixtures were **removed**
+   from this main repository. The deployed runtime is built exclusively from the
+   standalone repository, checked out as a sibling `allcallall-agent-runtime/`
    during local development (`make run-agent-runtime`, `make interview-up`) and
    in CI (`platform-ci.yml`).
 
@@ -46,14 +44,9 @@ Python subtree in the main repository.
 
 ## Note for contributors (this repository)
 
-- This repository's `contracts/` directory contains **only legacy fixtures**
-  (`agent_run_request.json`, `agent_run_response.json`, `rag_retrieval_request.json`,
-  `rag_retrieval_response.json`). They are reference samples, not the build/test source
-  of truth, and are not consumed by the Go build.
 - The **authoritative** JSON Schemas and golden fixtures are generated and validated in
   the standalone sibling repository `allcallall-agent-runtime` (checked out at
   `../allcallall-agent-runtime`) via `make contracts-check`.
 - Go ↔ Python wire-contract consistency is guarded by that repository's CI
   (`platform-ci.yml`). Any change to the runtime HTTP API boundary must update the
-  schemas there first; the Go backend must stay compatible. Do not treat the in-tree
-  `contracts/` fixtures as canonical.
+  schemas there first; the Go backend must stay compatible.
