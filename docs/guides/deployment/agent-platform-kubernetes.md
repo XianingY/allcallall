@@ -1,16 +1,16 @@
-# Agent 平台 Kubernetes 部署
+# Agent Platform Kubernetes Deployment
 
-本指南对应 `infra/helm/allcallall`。Chart 只部署无状态工作负载，MySQL、Redis 和 OpenBao 必须由外部托管服务或独立运维栈提供。生产集群需要 Kubernetes 1.27 以上、支持 NetworkPolicy 的 CNI、Ingress Controller、Metrics Server，以及名为 `gvisor` 的 RuntimeClass。
+This guide corresponds to the Helm chart in `infra/helm/allcallall`. The chart deploys stateless workloads only; MySQL, Redis, and OpenBao must be supplied by managed cloud services or separately operated stateful stacks. Production clusters require Kubernetes 1.27+, a CNI supporting `NetworkPolicy`, an Ingress controller, Metrics Server, and a `gvisor` `RuntimeClass`.
 
-## 部署拓扑
+## Deployment Topology
 
-Chart 包含 API、Agent worker、Outbox worker、Agent Runtime、RAG Runtime、Sandbox Control Plane、共享 HTTPS Sandbox Runner、Web、migration Job，以及按 OCI 执行动态创建的短生命周期 Sandbox Job。每个工作负载使用独立 ServiceAccount；只有可信 Sandbox Control Plane 挂载 Kubernetes API token，并通过 namespace Role 仅获得创建/读取/删除 Job、读取 Pod 状态和创建/删除该 Job 专属 NetworkPolicy 的权限。不可信 Sandbox Job 使用独立 ServiceAccount，并显式禁用 token。所有常驻 Deployment 都包含资源 requests/limits、HPA 和 PDB。
+The chart deploys the API, Agent worker, Outbox worker, optional Cleanup worker, Agent Runtime, RAG Runtime, Sandbox Control Plane, shared HTTPS Sandbox Runner, Web frontend, pre-upgrade migration Job, and dynamically created short-lived OCI Sandbox Jobs. Each workload uses a dedicated `ServiceAccount`. Only the trusted Sandbox Control Plane mounts a Kubernetes API token, scoped via a namespace `Role` limited to creating/reading/deleting Jobs, reading Pod status, and creating/deleting per-Job `NetworkPolicy` objects. Untrusted Sandbox Jobs use a dedicated `ServiceAccount` with `automountServiceAccountToken: false`. All long-lived Deployments include resource requests/limits, `topologySpreadConstraints`, HPAs, and PDBs.
 
-Sandbox Control Plane、共享 Runner 与动态 Sandbox Job 默认指定 `runtimeClassName: gvisor`，以非 root 用户运行，根文件系统只读，禁用提权，丢弃全部 Linux capabilities，并使用 `RuntimeDefault` seccomp。OCI Job 的用户镜像必须固定到 digest；init container 将静态 supervisor 注入 memory-backed `emptyDir`，可信 Runner sidecar 通过 mode-0600 Unix socket 请求 supervisor 启动用户命令。临时数据只进入有容量上限的 memory-backed `emptyDir`；Chart 不创建 `hostPath` 或其他 host mount。
+The Sandbox Control Plane, shared Runner, and dynamic Sandbox Jobs default to `runtimeClassName: gvisor`, run as non-root users with read-only root filesystems, disallow privilege escalation, drop all Linux capabilities, and use the `RuntimeDefault` seccomp profile. OCI Job user images must be pinned by digest; an init container injects the static supervisor into a size-capped memory-backed `emptyDir`, and the trusted Runner sidecar invokes user commands over a mode-`0600` Unix socket. The chart never creates `hostPath` or other host mounts.
 
-## 前置检查
+## Prerequisites
 
-确认 RuntimeClass 和 NetworkPolicy 能力：
+Verify `RuntimeClass` and `NetworkPolicy` availability before installing:
 
 ```bash
 kubectl get runtimeclass gvisor
@@ -18,21 +18,21 @@ kubectl api-resources | grep networkpolicies
 kubectl -n kube-system get pods -l k8s-app=kube-dns
 ```
 
-云厂商的 gVisor RuntimeClass 名称不同或由节点池限定时，在 values 中同时修改 `components.sandboxControlPlane.runtimeClassName`、`components.sandboxRunner.runtimeClassName` 和 `components.sandboxJobs.runtimeClassName`，并使用 `nodeSelector`、tolerations 将 Pod 调度到对应节点池。Chart 不创建 RuntimeClass，因为 handler 配置属于集群基础设施，而不是应用发布的一部分。
+If your cloud provider uses a different gVisor `RuntimeClass` name or isolates gVisor onto a dedicated node pool, update `components.sandboxControlPlane.runtimeClassName`, `components.sandboxRunner.runtimeClassName`, and `components.sandboxJobs.runtimeClassName` together, and add matching `nodeSelector` and `tolerations`. The chart intentionally does not create a `RuntimeClass`, as runtime handlers belong to cluster infrastructure rather than application releases.
 
-## 外部依赖与 Secret
+## External Dependencies and Secrets
 
-默认 values 引用 `allcallall-external` Secret，但不会创建它。推荐通过 External Secrets、Secrets Store CSI 或 GitOps 加密 Secret 管理；不要把凭据写入 values 或提交到仓库。Secret 需要包含：
+Default values reference an `allcallall-external` Secret without creating it. Manage it via External Secrets, Secrets Store CSI, or encrypted GitOps secrets — never commit credentials into values files. The Secret must contain:
 
-- `mysql-dsn`：Go 使用的 MySQL DSN。
-- `checkpoint-mysql-dsn`：Python checkpointer 使用的 `mysql://` DSN。
-- `sandbox-receipt-mysql-dsn`：Sandbox Control Plane 仅用于执行回执的 MySQL DSN；生产账号应只拥有 `sandbox_execution_receipts` 的读写权限。
-- `mcp-capability-ed25519-private-key`：API 与 Agent worker 签发短期工具 capability 的共享 Ed25519 私钥；使用 base64 编码的 32 字节 seed 或 64 字节私钥。
-- `sandbox-capability-ed25519-public-key`：与上面私钥匹配的 base64 编码 32 字节 Ed25519 公钥；Sandbox Control Plane 只注入此公钥，不持有私钥。Chart 当前始终部署 Sandbox，因此即使 rollout 阶段关闭 MCP/Sandbox feature flag，该 key 也必须存在。
-- `redis-password`：Redis 密码，可为空但 key 应存在。
-- `openbao-token`：Go 控制面访问 OpenBao 的凭据；生产应使用短期 Kubernetes Auth 凭据替代长期 root token。
+- `mysql-dsn`: Go API and worker MySQL DSN.
+- `checkpoint-mysql-dsn`: Python LangGraph checkpointer `mysql://` DSN.
+- `sandbox-receipt-mysql-dsn`: Sandbox Control Plane MySQL DSN for execution receipts; the production DB user should have read/write grants solely on `sandbox_execution_receipts`.
+- `mcp-capability-ed25519-private-key`: Shared Ed25519 private key used by the API and Agent worker to sign short-lived tool capabilities (base64-encoded 32-byte seed or 64-byte private key).
+- `sandbox-capability-ed25519-public-key`: Matching base64-encoded 32-byte Ed25519 public key injected into Sandbox Control Plane (which never holds the private key). Because the chart always deploys Sandbox workloads, this key must be present even while MCP/Sandbox feature flags are disabled during staged rollouts.
+- `redis-password`: Redis password (key must exist even if empty in non-production environments).
+- `openbao-token`: Credential used by the Go control plane to access OpenBao; production clusters should replace long-lived tokens with short-lived Kubernetes Auth credentials.
 
-临时环境可将敏感值先放进 shell 环境，再创建 Secret：
+For ephemeral or staging clusters, generate a matching keypair and create the Secret from shell variables:
 
 ```bash
 eval "$(./scripts/development/generate-agent-capability-keypair.sh)"
@@ -47,31 +47,31 @@ kubectl -n allcallall create secret generic allcallall-external \
   --from-literal=openbao-token="$ALLCALLALL_OPENBAO_TOKEN"
 ```
 
-`generate-agent-capability-keypair.sh` 使用 OpenSSL 生成临时 Ed25519 PEM，再输出应用接受的 matching 32 字节 seed/public key，临时 PEM 会立即删除。不要分别生成两个值。`MCP_PLATFORM_ENABLED=true` 时私钥必填；`SANDBOX_EXECUTION_ENABLED=true` 时 API 与 Agent worker 还会在启动时校验 public key 是否由该私钥派生，缺失或错配均拒绝启动。Helm 默认注入 `APP_ENV=production`，由 migration job 独占 schema 迁移职责。
+`generate-agent-capability-keypair.sh` generates an ephemeral Ed25519 PEM via OpenSSL, prints the matching base64 seed and public key, and immediately removes the temporary PEM. Never generate the two keys independently. When `MCP_PLATFORM_ENABLED=true`, the private key is mandatory; when `SANDBOX_EXECUTION_ENABLED=true`, the API and Agent worker also verify at startup that the configured public key derives from the private key and refuse to boot on mismatch. Helm injects `APP_ENV=production` by default so the migration Job exclusively owns schema migrations.
 
-API/worker 调用 Sandbox Control Plane 的 validate、execute 和 lookup 时，每次签发独立的 30 秒 Ed25519 JWT。该 JWT 使用 `allcallall-sandbox-control-plane` audience，与 Agent 工具 capability audience 隔离，并绑定 method、escaped path、request digest、`iat/nbf/exp/jti`。authorization digest 包含本次实际 `secret_wrap_token`，防止截获 token 后替换 wrapping token；durable receipt 的幂等 digest 则仍排除该短期 token。除 `/health` 外，Control Plane 对缺失、过期、跨操作或摘要不匹配的 JWT 统一返回 401。
+Every call from the API or Agent worker to the Sandbox Control Plane (`validate`, `execute`, `lookup`) signs an independent 30-second Ed25519 JWT with audience `allcallall-sandbox-control-plane` (isolated from the tool capability audience) bound to HTTP method, escaped path, request digest, and `iat`/`nbf`/`exp`/`jti`. The authorization digest includes the one-shot `secret_wrap_token` so intercepted tokens cannot swap wrapping tokens, whereas the durable idempotency receipt excludes that short-lived token. Every endpoint except `/health` returns `401` on missing, expired, cross-operation, or mismatched-digest JWTs.
 
-OpenBao 中只保存用户 MCP 凭据，数据库只保存 Vault path。Runner 应只接收一次性、60 秒 response-wrapping token，在 `/run/secrets` tmpfs 中解包，并在执行结束后清空；任何日志、trace 或 Kubernetes Event 都不得包含 secret value。
+OpenBao stores user MCP credentials while MySQL stores only Vault paths. The Runner receives only a single-use 60-second response-wrapping token, unwraps it inside `/run/secrets` tmpfs, and wipes it after execution. Secret values must never appear in logs, traces, or Kubernetes Events.
 
 ## NetworkPolicy
 
-`networkPolicy.enabled=true` 时，Chart 先对所有平台 Pod 设置 ingress/egress default deny，再仅放行以下链路：
+When `networkPolicy.enabled=true`, the chart enforces default-deny ingress and egress on all platform pods and opens only explicit paths:
 
-- Ingress Controller 到 Web/API。
-- Web、Agent Runtime、RAG Runtime 到 API。
-- API/Agent worker 到 Agent/RAG Runtime 和 Sandbox Control Plane。
-- Agent Runtime 到 RAG Runtime。
-- Sandbox Control Plane 到共享 HTTPS Runner、动态 OCI Job、Kubernetes API 和回执 MySQL；Runner 本身没有数据库凭据或数据库出口。
-- OCI Job 默认没有外部 MCP 出口，只允许 DNS、Control Plane 入站和显式配置的 OpenBao CIDR。installation 声明的 OCI 网络 allowlist 只接受最多 32 个精确域名，不接受 wildcard 或直接 IP；Control Plane 拒绝任何私网或特殊用途网段解析，将最多 64 个公网解析结果同时固定到 Pod `hostAliases` 与 Job 专属 NetworkPolicy，并只开放 TCP/443。需要动态子域名的工具应接入支持 FQDN policy 的 CNI，不能用 `0.0.0.0/0` 或共享 Runner 宽出口绕过。
-- DNS 到指定 kube-dns Pod。
+- Ingress Controller -> Web and API.
+- Web, Agent Runtime, and RAG Runtime -> API.
+- API and Agent worker -> Agent Runtime, RAG Runtime, and Sandbox Control Plane.
+- Agent Runtime -> RAG Runtime.
+- Sandbox Control Plane -> shared HTTPS Runner, dynamic OCI Jobs, Kubernetes API, and receipt MySQL (the Runner itself holds no DB credentials and has no DB egress).
+- Dynamic OCI Jobs (`sandbox-job`) have no default DNS or external MCP egress from the chart's baseline policies; egress is restricted to Control Plane ingress and explicitly configured OpenBao CIDRs plus per-Job policies. Installation-declared OCI network allowlists accept at most 32 exact hostnames (no wildcards or raw IPs). The Control Plane rejects private/special-use IP resolutions, pins up to 64 resolved public IPs into both Pod `hostAliases` and a per-Job `NetworkPolicy`, and allows TCP/443 only. Tools requiring dynamic subdomains must use a CNI with FQDN policy rather than opening `0.0.0.0/0`.
+- DNS egress to the configured `kube-dns` pods for non-sandbox-job platform workloads.
 
-外部出口必须在 `external.*.egressCIDRs` 中显式配置。MySQL、Redis、OpenBao、模型 Provider、MCP endpoint、镜像 Registry 和 `external.kubernetesApiCIDRs` 分开维护 CIDR，Runner 不继承 API 的出口。`kubernetesApiCIDRs` 应填写 Pod 内 `KUBERNETES_SERVICE_HOST` 对应的 API Service 地址；空列表表示禁止该类出口，不表示允许所有地址。
+External egress CIDRs must be configured explicitly under `external.*.egressCIDRs` (MySQL, Redis, OpenBao, model providers, MCP endpoints, container registries, and `external.kubernetesApiCIDRs`). The Runner does not inherit API egress. Set `external.kubernetesApiCIDRs` to the API server service CIDR matching `KUBERNETES_SERVICE_HOST`; an empty list denies egress rather than allowing all destinations.
 
-标准 Kubernetes NetworkPolicy 不能稳定按 FQDN 放行。托管服务 IP 会变化时，应使用 Cilium/Calico 的 FQDN policy，并继续保留 Chart 的 default deny；不要用 `0.0.0.0/0` 绕过控制。HTTPS MCP 仍须由 Sandbox 做 TLS、重定向、DNS rebinding 和私网地址校验。
+Standard Kubernetes `NetworkPolicy` does not filter by FQDN. When managed services rotate IP addresses, layer Cilium or Calico FQDN policies while keeping the chart's default-deny rules intact — never fall back to `0.0.0.0/0`. HTTPS MCP calls still undergo TLS, redirect, DNS-rebinding, and private-IP validation inside the Sandbox.
 
-## 安装与验证
+## Installation and Verification
 
-从示例生成环境 values，只填写地址、Secret 名称、CIDR、Ingress 和镜像版本：
+Copy the production example values file and fill in endpoints, Secret names, CIDRs, Ingress hostnames, and pinned image tags/digests:
 
 ```bash
 cp infra/helm/allcallall/values-production.example.yaml /tmp/allcallall-values.yaml
@@ -85,7 +85,7 @@ helm upgrade --install allcallall infra/helm/allcallall \
   --atomic --timeout 15m
 ```
 
-Migration Job 是 `pre-install,pre-upgrade` hook，失败时 Helm 不推进新版本。发布后检查：
+The migration Job runs as a `pre-install,pre-upgrade` hook; if migration fails, Helm aborts the rollout. Verify the deployment after installation:
 
 ```bash
 kubectl -n allcallall get deploy,job,hpa,pdb,networkpolicy
@@ -100,9 +100,9 @@ curl --fail http://127.0.0.1:8080/api/v1/health
 curl --fail http://127.0.0.1:8080/api/v1/metrics
 ```
 
-## Feature flag 发布顺序
+## Staged Feature-Flag Rollout
 
-首轮升级先设置三个新能力为 false：
+Start the initial upgrade with the new platform flags disabled:
 
 ```yaml
 features:
@@ -112,43 +112,43 @@ features:
   legacyGoRuntimeEnabled: true
 ```
 
-完成 additive migration 后依次启用 MySQL checkpoint shadow mode、Sandbox 只读工具、写工具审批、MCP 发布。每一步至少观察 checkpoint 冲突/恢复、Sandbox 冷启动与执行延迟、审批等待、超时、配额拒绝、租户拒绝和 secret unwrap 失败，再进入下一步。legacy Go Runtime 仅处理不含 MCP 的旧 run，并保留一个发布版本作为紧急回退。
+After additive migrations succeed, enable capabilities sequentially: MySQL checkpoint shadow mode -> Sandbox read-only tools -> write-tool approvals -> full MCP publication. Before advancing each phase, monitor checkpoint conflict/recovery rates, Sandbox cold-start and execution latency, approval queue depth, timeouts, quota rejections, tenant rejections, and secret unwrap failures. Keep `legacyGoRuntimeEnabled` for one release cycle as an emergency fallback for legacy non-MCP runs.
 
-紧急回退时先关闭 `SANDBOX_EXECUTION_ENABLED` 和 `MCP_PLATFORM_ENABLED`，阻止新工具执行；checkpoint 数据仍由 MySQL 保留，避免回退过程覆盖 Python 图状态。不要回滚 additive migration。恢复后再逐项重新打开 flag。
+During an emergency rollback, disable `SANDBOX_EXECUTION_ENABLED` and `MCP_PLATFORM_ENABLED` first to halt new tool execution while preserving MySQL checkpoint tables (never execute destructive down migrations in production). Re-enable flags step by step once root cause is resolved.
 
-### Runtime 权威边界与审批恢复
+### Runtime Authority Boundaries and Approval Recovery
 
-Go/MySQL 是业务对象、权限、审批决定、审计和工具副作用的权威；Python/LangGraph 是图节点进度和 checkpoint payload 的权威。两者只通过带 `execution_id`、run scope 和 `expected_checkpoint_version` 的版本化请求协调，不能从本层状态反向覆盖另一层。线程名固定为 `agent:{run_id}` 或 `workflow:{run_id}`，禁止缺省 thread。
+Go/MySQL is authoritative for business entities, permissions, approval decisions, audits, and tool side effects; Python/LangGraph is authoritative for graph node progress and checkpoint payloads. Both layers communicate exclusively via versioned requests carrying `execution_id`, run scope, and `expected_checkpoint_version`, using fixed thread IDs `agent:{run_id}` or `workflow:{run_id}`.
 
-Go 在第一次调用 Python 前持久化去除短期 capability 的规范化 runtime request。发生“Python 已提交 checkpoint、Go 尚未保存响应”的进程崩溃时，worker 必须用相同的 immutable request 和 `execution_id` 重试，不能重新读取已经变化的会话上下文拼装请求。Python 对相同 execution 返回已提交结果；payload 漂移、scope 不匹配或 checkpoint 版本冲突均返回 `409`，Go 必须 fail closed。
+Before calling Python for the first time, Go persists a normalized immutable runtime request (stripped of short-lived capabilities). If a crash happens after Python commits a checkpoint but before Go records the response, the worker retries with the exact immutable request and `execution_id`. Python returns the committed outcome for identical executions and returns `409` on payload drift, scope mismatch, or checkpoint version conflict; Go always fails closed on `409`.
 
-审批恢复顺序固定如下：
+Approval recovery follows a fixed four-step protocol:
 
-1. Python 用真实 LangGraph `interrupt()` checkpoint 确定性的 approval request、tool call ID、参数及摘要，并返回 `requires_action`。
-2. Go 保存 checkpoint 元数据、审批记录，以及 MCP installation/revision/tool ID。审批 API 只事务化记录决定；当前审批集合完整后写 outbox，不在 HTTP 请求中执行工具。
-3. Agent worker 消费 outbox，携带完整决定集调用 Python resume；Python 校验 scope、approval request 和预期版本后使用 `Command(resume=...)` 推进 checkpoint。
-4. Go 通过 checkpoint CAS 后才执行已批准工具。拒绝项不执行；本地业务写和 tool-call 完成状态在同一 MySQL 事务提交。MCP 必须匹配审批时固定的 revision，漂移时拒绝执行。
+1. Python uses a genuine LangGraph `interrupt()` to checkpoint deterministic approval requests, tool-call IDs, arguments, and digests, returning `requires_action`.
+2. Go persists checkpoint metadata, approval records, and pinned MCP installation/revision/tool IDs. The approval HTTP endpoint only records the decision transactionally and enqueues an outbox event once the approval set is complete; tools never execute inside HTTP handlers.
+3. The Agent worker consumes the outbox event and calls Python resume with the full decision set; Python validates scope, approval identity, and expected version before advancing via `Command(resume=...)`.
+4. Go executes approved tools only after checkpoint CAS succeeds. Rejected calls do not execute; local business writes and tool-call completion commit in the same MySQL transaction. MCP calls must match the pinned revision recorded at approval time or fail closed.
 
-`runtime_owner` 在 run 创建时即固定且不可变。只有 owner 为 `legacy_go` 的旧 run 可以进入 legacy engine；owner 为 `python_langgraph` 的 run 在重试和恢复期间始终绑定 Python，即使 Runtime 暂时不可用也不能降级，应保留状态并告警，待兼容 Runtime 恢复。
+`runtime_owner` is immutable once created: `legacy_go` runs stay on the legacy engine, and `python_langgraph` runs stay bound to Python across retries and recovery (never silently downgraded if Python is temporarily unavailable).
 
-### Sandbox 回执与崩溃恢复
+### Sandbox Receipts and Crash Recovery
 
-Sandbox Control Plane 以 `execution_id` 为主键，在调用 Runner 前先创建 durable receipt。请求摘要绑定 organization、user、run、installation revision、tool 和参数，但明确排除一次性 `secret_wrap_token`；相同 execution 和摘要只允许一个调用者进入 Runner，摘要漂移返回冲突。OCI 路径创建 Job 并等待 supervisor socket ready 后，必须先把 `job_id` 写入 running receipt，才把包含 wrapping token 的请求从内存直传到 Pod IP；token 不进入 Job spec、环境变量或 Kubernetes Event。Runner 终态必须先写 receipt，再返回给 Go。Go 在重复执行、执行查询和后台扫描中读取 receipt，并以 CAS 将 `mcp_executions` 从 active 状态推进到终态；首次终态与 `mcp.execution.terminal` outbox 在同一业务事务提交。
+The Sandbox Control Plane writes a durable receipt keyed by `execution_id` before invoking the Runner. The request digest binds organization, user, run, installation revision, tool, and arguments while excluding the one-shot `secret_wrap_token`. Only one caller per `(execution_id, digest)` may enter the Runner; digest drift returns a conflict. On the OCI path, once the Job is created and the supervisor socket is ready, the Control Plane persists `job_id` into the running receipt before forwarding the request with the wrapping token directly to the Pod IP in memory — the token never enters Job specs, environment variables, or Kubernetes Events. Terminal Runner outcomes are committed to the receipt before returning to Go. Go reconciles receipts via CAS from active to terminal states and commits the first terminal transition alongside the `mcp.execution.terminal` outbox event in one transaction.
 
-父 Agent/Workflow 若仍持有旧 worker lease，terminal handler 会把恢复事件延迟到 lease 到期。独立 recovery sweep 同时扫描所有已过期的 running run，按旧 lease token 生成幂等 outbox，覆盖 worker 在发布后续事件前崩溃的通用窗口。API embedded worker 和独立 Agent worker 都必须启用 MCP reconciliation 与 run recovery，且使用同一套 MCP、Sandbox、OpenBao 和 capability 配置。
+If the parent run still holds a worker lease, the terminal handler defers resumption until lease expiry. A dedicated recovery sweep also scans expired running runs and emits idempotent outbox events keyed by the previous lease token. Both the API embedded worker and standalone Agent workers must run with identical MCP, Sandbox, OpenBao, and capability configurations.
 
-任意第三方 MCP 副作用与平台 MySQL 不能形成原子事务。如果 Runner 已产生副作用、但 Control Plane 在 receipt 终态落库前崩溃，过期 receipt 会进入 `outcome_unknown`，Go 将其表现为超时并告警，禁止自动重放。只有当 Runner 或下游 MCP 能按 `execution_id` 持久幂等时，才可以把该窗口提升为 exactly-once；平台默认承诺是不产生自动二次副作用。
+External third-party MCP side effects cannot participate in an atomic MySQL transaction. If a Runner triggers an external side effect and the Control Plane crashes before committing the terminal receipt, the expired receipt transitions to `outcome_unknown`, which Go surfaces as a timeout with alerting and **never** auto-replays. Upgrading that window to exactly-once requires durable `execution_id` idempotency in the downstream MCP; by default, the platform guarantees no automatic duplicate side effects.
 
-升级前需要处理旧版“模拟审批”产生的暂停 run。此类 checkpoint 没有真实 interrupt，不能由新版 resume endpoint 恢复；先在旧版本完成或取消，必要任务升级后创建新 run。应用紧急回退时 Go 与 Python 镜像必须成对回退，并保留 additive v3/v4 schema、checkpoint 与 Sandbox receipt 数据；已由新图接管的 run 继续绑定兼容版本直至完成或显式取消。CI 的 `up -> down -> up` 只验证隔离环境中的迁移可逆性，不代表生产应执行破坏性 down migration。
+Before upgrading, drain or cancel any legacy paused runs created by pre-interrupt simulated approvals, as they lack real LangGraph interrupts and cannot be resumed by the new endpoint. During rollbacks, revert Go and Python images as a matched pair while preserving additive schema, checkpoint, and receipt tables. CI's `up -> down -> up` test verifies reversibility in isolated test databases and must not be run destructively in production.
 
-### Checkpoint 一致性边界
+### Checkpoint Consistency Boundaries
 
-MySQL saver 将单次 `graph.invoke` 产生的新 checkpoint 与 pending writes 放入有界内存 buffer，并在 invocation 成功返回后通过一次 MySQL 事务提交。提交前其他连接看不到部分数据；版本冲突或任一 checkpoint/write 插入失败时，namespace version 和所有 payload 一并回滚。单次 invocation 最多缓存 256 个 checkpoint、4096 条 write 和 16 MiB 序列化 payload，超限返回 `checkpoint_transaction_too_large`。
+The MySQL checkpointer buffers new checkpoints and pending writes produced by a single `graph.invoke` in bounded memory and commits them inside a single MySQL transaction once invocation succeeds. Concurrent readers never observe partial writes; any version conflict or insert failure rolls back the namespace version and all buffered payloads together. Each invocation is capped at 256 checkpoints, 4,096 writes, and 16 MiB serialized payload (`checkpoint_transaction_too_large` above limit).
 
-当前保证是 execution 边界原子性，不是每个 LangGraph 节点单独持久化。Pod 在 invocation 中途退出时会从上一次已提交 execution 重新执行本轮节点；Go 工具网关仍须依靠确定性 `(run_id, call_id)` 防止副作用重复。若后续工作流需要长时间节点级恢复，需要固定 LangGraph 版本并在 Pregel superstep 边界增加 checkpoint bundle hook，不能退回 `put` 和 `put_writes` 分别提交。
+Atomicity is scoped to the execution boundary rather than per individual LangGraph node. If a pod exits mid-invocation, the invocation replays from the last committed execution while the Go Tool Gateway enforces deterministic `(run_id, call_id)` deduplication against duplicate side effects.
 
-## 限额、保留与可观测性
+## Quotas, Retention, and Observability
 
-默认值与产品约束一致：个人安装 5 个、组织发布安装 20 个、用户并发 2、组织并发 10、单次 30 秒、0.5 CPU、512 MiB、输出 256 KiB。checkpoint 和 tool payload 保留 30 天，组织审计保留 180 天。删除用户或安装时必须先撤销 OpenBao secret，再清理执行 payload 与 checkpoint。
+Default platform limits match product policy: 5 personal installations, 20 published organization installations, concurrency 2 per user and 10 per organization, 30s per execution, 0.5 CPU, 512 MiB memory, and 256 KiB output. Checkpoints and tool payloads are retained for 30 days; organization audit logs are retained for 180 days. Deleting a user or installation revokes OpenBao secrets before purging execution payloads and checkpoints.
 
-API 的 `/api/v1/metrics` 与 RAG Runtime 的 `/metrics` 带 Prometheus scrape annotation。设置 `observability.otlpEndpoint` 后，Go API/worker 使用各自 `OTEL_SERVICE_NAME` 导出 trace；同时必须在 `observability.otlpEgressCIDRs` 放行 Collector。告警至少覆盖 checkpoint 冲突率、恢复失败、MCP p95、冷启动 p95、审批积压、Sandbox 失败/超时、配额拒绝、跨租户拒绝和 secret unwrap 失败。
+The API (`/api/v1/metrics`), Agent Runtime (`/metrics`), and RAG Runtime (`/metrics`) expose Prometheus metrics with scrape annotations and corresponding `NetworkPolicy` allowances. When `observability.otlpEndpoint` is configured, Go API and worker deployments export traces under distinct `OTEL_SERVICE_NAME` values; ensure `observability.otlpEgressCIDRs` permits traffic to the OpenTelemetry Collector. Alerts should cover checkpoint conflict rates, resume failures, MCP p95 latency, Sandbox cold-start p95 latency, approval backlog, Sandbox failures/timeouts, quota rejections, cross-tenant rejections, and secret unwrap failures.

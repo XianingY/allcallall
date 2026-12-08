@@ -1,0 +1,18 @@
+# Default repository owner
+* @XianingY
+
+# Backend Go API & workers
+/backend/ @XianingY
+
+# Clients & shared packages
+/web/ @XianingY
+/mobile/ @XianingY
+/desktop/ @XianingY
+/packages/ @XianingY
+
+# Security, CI/CD, and infrastructure
+/.github/ @XianingY
+/infra/ @XianingY
+/scripts/ @XianingY
+/docs/api/openapi.yaml @XianingY
+/SECURITY.md @XianingY

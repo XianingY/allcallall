@@ -1,27 +1,33 @@
-# 🛠️ 故障排除
+# Mobile Troubleshooting
 
-## 依赖冲突
+Common recovery steps for dependency, native Android build, and local environment issues in the Expo mobile client (`mobile/`).
+
+## Dependency Conflicts
+
+All JavaScript dependencies are managed from the repository root with `pnpm` (`pnpm-lock.yaml` is the single lockfile — never create a lockfile inside `mobile/`):
 
 ```bash
-# 清除 node_modules 重新安装
-rm -rf node_modules package-lock.json
-npm install
+# Run from the repository root
+rm -rf node_modules mobile/node_modules
+pnpm install --frozen-lockfile
+pnpm run deps:patch-check
 ```
 
-## 构建失败
+## Android Build Failures
 
 ```bash
-# 清除 Gradle 缓存
-cd android && ./gradlew clean
+# Clean Gradle and native build caches from mobile/
+cd mobile/android && ./gradlew clean
 
-# 重新构建
-./gradlew assembleDebug
+# Rebuild debug APK with workspace environment variables
+cd .. && bash scripts/run-android-gradle-with-env.sh :app:assembleDebug
 ```
 
-## 环境检测失败
+## Environment Verification Failures
+
+Run the local mobile verification scripts from `mobile/`:
 
 ```bash
-# 运行环境验证脚本
 ./scripts/verify-app-env.sh
 ./scripts/verify-alarm-setup.sh
 ```

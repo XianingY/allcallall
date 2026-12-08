@@ -1,29 +1,29 @@
-# 消息隐私与合规实现
+# Message Privacy and Compliance
 
-本文档说明 AllCallAll 的消息存储合规设计与配置方式。整体思路对标微信的「**中转而非归档**」模型，并对齐《个人信息保护法》（PIPL）的最小必要、可撤回、可删除等义务。
+This document explains AllCallAll's message privacy architecture and configuration. It follows a **transit-not-archive** model aligned with data minimization, recall, and right-to-erasure obligations (including PIPL).
 
-与 `docs/reference/security/deployment-security.md` 的分工：那份文档覆盖通用基础设施安全（主机、网络、认证），本文只覆盖**消息内容本身的生命周期与合规控制**。
+Scope boundary: general host, network, and authentication security is covered in [Security Guide](deployment-security.md); this document covers **the lifecycle and compliance controls of message content itself**.
 
-## 设计原则
+## Design Principles
 
-1. **服务端是中转站，不是档案馆。** 消息正文在服务端只做投递中转，到期物理清空，不做长期归档。
-2. **失败即关闭（fail-closed）。** 加密未正确配置时进程直接拒绝启动，绝不静默降级为明文写入。
-3. **保留骨架，销毁内容。** 所有销毁动作（TTL 到期、撤回、擦除）都只清空正文/元数据/密文信封，保留消息骨架（ID、时间戳、发送者），使会话时间线保持连贯、已读位点不错乱。
-4. **策略单点装配。** API 进程与所有 worker 进程统一调用 `runtime.ApplyPrivacyPolicies`，避免出现「API 加密、worker 明文」这类不一致。
-5. **默认关闭，显式开启。** 除搜索索引最小化（隐私优先，默认开启）外，其余能力均需显式配置开启。
+1. **Transit hub, not permanent archive.** Message bodies exist on the server only for delivery and bounded retention, then are physically purged.
+2. **Fail closed.** If message encryption is enabled without a valid master key, the process refuses to start rather than silently falling back to plaintext storage.
+3. **Preserve timeline skeletons, destroy content.** TTL expiration, recall, and erasure clear message bodies, metadata, ciphertext envelopes, attachments, and search index copies while keeping structural skeletons (ID, timestamp, sender) intact so conversation timelines and read cursors stay consistent.
+4. **Single-point policy assembly.** The API server and all worker binaries call `runtime.ApplyPrivacyPolicies` (`backend/internal/runtime/privacy.go`) so API and worker processes can never diverge in encryption or retention policy.
+5. **Opt-in by default (except search minimization).** Search index minimization is enabled by default; all other privacy controls are explicitly configured via environment variables.
 
-## 能力一览
+## Controls Overview
 
-### 1. 留存 TTL（P0）
+### 1. Retention TTL (P0)
 
-| 项 | 值 |
+| Aspect | Detail |
 | --- | --- |
-| 实现 | `backend/internal/collaboration/message_retention.go` |
-| 迁移 | `000009_message_retention` |
-| 文字消息 | 默认 72 小时后物理清空正文 |
-| 媒体消息 | 默认 120 小时后物理清空正文与附件对象 |
-| 豁免 | 系统消息、通话事件消息默认不清理 |
-| 清理方式 | 后台 worker 按 `MESSAGE_RETENTION_CLEANUP_INTERVAL_MIN` 周期分批执行，单批上限 `MESSAGE_RETENTION_CLEANUP_BATCH_LIMIT` |
+| Implementation | `backend/internal/collaboration/message_retention.go` |
+| Migration | `000009_message_retention` |
+| Text messages | Body physically purged after 72 hours (default) |
+| Media messages | Body and attachment objects physically purged after 120 hours (default) |
+| Exemptions | System and call-event messages are preserved by default |
+| Execution | Background worker purges in bounded batches (`MESSAGE_RETENTION_CLEANUP_BATCH_LIMIT`) every `MESSAGE_RETENTION_CLEANUP_INTERVAL_MIN` minutes |
 
 ```bash
 MESSAGE_RETENTION_ENABLED=true
@@ -34,15 +34,15 @@ MESSAGE_RETENTION_CLEANUP_INTERVAL_MIN=30
 MESSAGE_RETENTION_CLEANUP_BATCH_LIMIT=500
 ```
 
-### 2. 应用层信封加密（P0）
+### 2. Application-Layer Envelope Encryption (P0)
 
-| 项 | 值 |
+| Aspect | Detail |
 | --- | --- |
-| 实现 | `backend/internal/messagecrypto` |
-| 迁移 | `000010_message_encryption` |
-| 算法 | 每条消息随机生成 DEK（AES-256-GCM），DEK 由主密钥包裹后随密文存储 |
+| Implementation | `backend/internal/messagecrypto` |
+| Migration | `000010_message_encryption` |
+| Algorithm | Per-message random AES-256-GCM DEK wrapped by the configured master key and stored alongside ciphertext |
 
-主密钥必须是 base64 编码。**开启加密但未提供主密钥时，配置加载直接返回错误、进程启动失败**——这是刻意的 fail-closed 设计，防止误配置导致明文落库。
+The master key must be a base64-encoded 32-byte key. **Enabling encryption without a valid master key causes config loading to fail and aborts process startup** so misconfiguration can never write plaintext to the database.
 
 ```bash
 MESSAGE_ENCRYPTION_ENABLED=true
@@ -50,19 +50,19 @@ MESSAGE_ENCRYPTION_MASTER_KEY=<base64-encoded-32-byte-key>
 MESSAGE_ENCRYPTION_KEY_ID=k1
 ```
 
-轮换主密钥时保留旧 `KeyID` 的解密路径，历史消息随 TTL 自然过期后即可下线旧密钥。
+During key rotation, retain decryption support for the previous `KeyID` until older messages naturally expire past their retention TTL.
 
-### 3. 撤回（P0）
+### 3. Message Recall (P0)
 
-| 项 | 值 |
+| Aspect | Detail |
 | --- | --- |
-| 实现 | `backend/internal/collaboration/message_recall.go` |
-| 迁移 | `000011_message_recall` |
-| 接口 | `POST /api/v1/conversations/:id/messages/:messageId/recall` |
+| Implementation | `backend/internal/collaboration/message_recall.go` |
+| Migration | `000011_message_recall` |
+| Endpoint | `POST /api/v1/conversations/:id/messages/:messageId/recall` |
 
-撤回会销毁**正文 + metadata + 密文信封 + 附件对象 + 搜索副本**五处，仅保留骨架并写入 `recalled_at` / `recalled_by`。操作幂等：重复撤回不报错、不重复计数。
+Recall destroys **five surfaces**: message body, metadata, ciphertext envelope, attachment objects, and search index copies, keeping only the skeleton with `recalled_at` and `recalled_by`. The endpoint is idempotent.
 
-管理员可通过 `MESSAGE_RECALL_ALLOW_ADMIN_OVERRIDE` 突破时间窗强制撤回，用于合规下架场景，该动作会写审计事件。
+Organization admins can force-recall past the standard time window when `MESSAGE_RECALL_ALLOW_ADMIN_OVERRIDE=true`; every override records an audit event.
 
 ```bash
 MESSAGE_RECALL_ENABLED=true
@@ -70,100 +70,99 @@ MESSAGE_RECALL_WINDOW_MINUTES=2
 MESSAGE_RECALL_ALLOW_ADMIN_OVERRIDE=true
 ```
 
-### 4. 搜索索引最小化（P1）
+### 4. Search Index Minimization (P1)
 
-对应 PIPL 第六条最小必要原则。搜索索引服务通常位于信任边界之外（如独立的 Elasticsearch 集群），不应持有完整正文。
+Aligned with the data-minimization principle (PIPL Art. 6): because the search cluster (Elasticsearch) often sits outside the primary database trust boundary, it should not hold full message bodies.
 
-`BuildMessageSearchDocument` 不再写入完整 Body，改为写入**按 rune 截断的摘要** + `body_length` 长度信号，兼顾可检索性与最小化。
+`BuildMessageSearchDocument` indexes only a **rune-truncated snippet** plus `body_length` rather than the full message body.
 
 ```bash
-SEARCH_INDEX_ENABLED=true              # 隐私优先，默认开启
+SEARCH_INDEX_ENABLED=true              # Privacy-first default
 SEARCH_INDEX_BODY_SNIPPET_MAX_RUNES=64
 ```
 
-> 注意：策略的 `Normalized()` 只修正摘要长度下限，**绝不翻转 `Enabled`**，确保配置里的显式禁用不会被悄悄重新打开。
+> Policy normalization (`Normalized()`) clamps minimum snippet length without ever flipping an explicit `Enabled=false` back to `true`.
 
-### 5. 被遗忘权 / 一键擦除（P1）
+### 5. Right to Erasure / One-Click Purge (P1)
 
-对应 PIPL 第四十七条。实现于 `backend/internal/collaboration/message_erasure.go`，迁移 `000012_message_erasure`。
+Aligned with PIPL Art. 47. Implemented in `backend/internal/collaboration/message_erasure.go` (migration `000012_message_erasure`).
 
-| 接口 | 权限 |
+| Endpoint | Authorization |
 | --- | --- |
-| `POST /api/v1/organizations/:id/users/:userId/messages/erase` | 本人擦除自己；owner/admin 可擦除任意成员 |
-| `POST /api/v1/organizations/:id/messages/erase` | 仅 owner/admin |
+| `POST /api/v1/organizations/:id/users/:userId/messages/erase` | Self-service for own messages; `owner`/`admin` for any organization member |
+| `POST /api/v1/organizations/:id/messages/erase` | `owner`/`admin` only |
 
-擦除同样销毁正文、附件、搜索副本，标记 `erased_at` / `erased_by`，分批执行且幂等（`erased_at IS NULL` 作为守卫条件）。权限不足返回 `403`。
+Erasure destroys bodies, attachments, and search copies, stamps `erased_at`/`erased_by`, executes in bounded batches, and is idempotent (`erased_at IS NULL` guard). Unauthorized callers receive `403`.
 
-### 6. 内容审核 hook（P1）
+### 6. Content Moderation Hook (P1)
 
-`ModerationService` 是可插拔接口，默认提供大小写不敏感的 `KeywordModerationService`。审核在 `PublishMessageCreatedFromOutbox` 之后**异步非阻塞**触发（5 秒超时），审核失败只告警、不阻断消息投递——可用性优先于审核完备性。
+`ModerationService` is a pluggable interface with a built-in case-insensitive `KeywordModerationService`. Moderation runs **asynchronously and non-blockingly** (5-second timeout) after `PublishMessageCreatedFromOutbox`; moderation failures log warnings without blocking message delivery.
 
-命中时写入 `message.moderated` 审计事件，并广播 `message.moderation_flagged` 标记。
+Matches emit a `message.moderated` audit event and broadcast `message.moderation_flagged`.
 
 ```bash
 CONTENT_MODERATION_ENABLED=true
 CONTENT_MODERATION_KEYWORDS=keyword1,keyword2
 ```
 
-接入外部审核服务时实现 `ModerationService` 接口并在 `runtime.ContentModerationFromConfig` 中替换即可。
+To integrate an external moderation provider, implement `ModerationService` and wire it in `runtime.ContentModerationFromConfig`.
 
-### 7. 传输强制 TLS（P2）
+### 7. Mandatory Transport TLS (P2)
 
-`RequireTLS` 中间件挂在 `/api/v1` 路由组上。直接 TLS 连接或反向代理传入 `X-Forwarded-Proto: https` 时放行，否则返回 `403 HTTPS_REQUIRED`。
+The `RequireTLS` middleware guards the `/api/v1` route group. Direct TLS connections or requests carrying `X-Forwarded-Proto: https` **from a trusted proxy** (`TRUSTED_PROXIES`) are allowed; plaintext traffic receives `403 HTTPS_REQUIRED`. Health, readiness, status, and metrics endpoints stay outside this middleware so kubelet probes over Pod IPs continue working.
 
 ```bash
 SECURITY_REQUIRE_TLS=true
+TRUSTED_PROXIES=10.0.0.0/8
 ```
 
-生产环境务必开启。在 Nginx/ALB 终止 TLS 的部署形态下，需确保代理正确设置 `X-Forwarded-Proto`。
+### 8. Audit Log Retention (P2)
 
-### 8. 审计日志留存（P2）
-
-组织审计事件的最短留存期由 `AUDIT_LOG_RETENTION_DAYS` 控制，默认 180 天（≥6 个月，满足常见合规要求）。`StartAuditRetentionWorker` 周期性调用 `PurgeExpiredAuditEvents` 分批清理过期事件。
+Organization audit log retention is controlled by `AUDIT_LOG_RETENTION_DAYS` (default `180` days, meeting common 6-month minimum regulatory baselines). `StartAuditRetentionWorker` periodically purges expired records in batches via `PurgeExpiredAuditEvents`.
 
 ```bash
 AUDIT_LOG_RETENTION_DAYS=180
 ```
 
-### 9. 实名 / 身份核验（P2）
+### 9. Identity Verification Gate (P2)
 
-迁移 `000013_identity_binding` 为 `users` 增加 `real_name` / `identity_verified`，为 `organization_policies` 增加 `require_identity_verification`。
+Migration `000013_identity_binding` adds `real_name` and `identity_verified` to `users` and `require_identity_verification` to `organization_policies`.
 
-组织开启该策略后，未核验用户在 `AcceptOrganizationInvite` 阶段被拒绝，返回 `ErrIdentityVerificationRequired`。核验流程本身对接外部实名服务，仓库内只保留开关与判定。
+When enabled for an organization, unverified users are rejected during `AcceptOrganizationInvite` with `ErrIdentityVerificationRequired`. External identity-proofing providers integrate outside the core repository.
 
-### 10. 实时事件留存（chat_events）
+### 10. Realtime Event Retention (`chat_events`)
 
-`chat_events` 表服务 websocket 重连回放：每条实时事件按收件人各写一行，事件被客户端游标越过或超过回放窗口后即无用途。`StartRealtimeEventRetentionWorker` 周期性调用 `PurgeExpiredRealtimeEvents` 分批清理过期事件，防止该表只增不删。
+The `chat_events` table backs WebSocket reconnect replay (one row per recipient per event). Once past the replay window, rows are purged in bounded batches by `StartRealtimeEventRetentionWorker` (`PurgeExpiredRealtimeEvents`) to prevent unbounded table growth.
 
 ```bash
-CHAT_EVENT_RETENTION_DAYS=7                  # 回放窗口，默认 7 天；<=0 禁用
-CHAT_EVENT_RETENTION_CLEANUP_INTERVAL_MIN=60 # 清理周期，默认每小时
-CHAT_EVENT_RETENTION_CLEANUP_BATCH_LIMIT=500 # 单批删除上限，防大事务锁表
+CHAT_EVENT_RETENTION_DAYS=7                  # Replay window in days (<=0 disables cleanup)
+CHAT_EVENT_RETENTION_CLEANUP_INTERVAL_MIN=60 # Cleanup interval in minutes
+CHAT_EVENT_RETENTION_CLEANUP_BATCH_LIMIT=500 # Batch delete cap to avoid long table locks
 ```
 
-注意：改小保留窗口只影响清理时机，不影响在线连接。客户端断线重连携带的 `since_id` 游标若早于窗口起点，只能回放窗口内仍然留存的事件；更早的增量由客户端已有的会话列表/消息分页补齐。升级存量部署后建议手动触发一次清理（或等待首个周期），历史积压会按批次逐步消化。
+Lowering the retention window does not disconnect active WebSocket clients; reconnecting clients with a `since_id` older than the window fall back to standard conversation-list and message pagination.
 
-## 运维检查清单
+## Operations Checklist
 
-- [ ] 生产环境 `SECURITY_REQUIRE_TLS=true`，且反向代理正确透传 `X-Forwarded-Proto`
-- [ ] `MESSAGE_ENCRYPTION_MASTER_KEY` 来自密钥管理系统，不出现在镜像、compose 文件或代码中
-- [ ] 留存 TTL 与业务/法务确认后再调整，不要为了「方便排查」而无限拉长
-- [ ] 清理 worker 已启动（检查 `cmd/cleanup-worker` 或 `EMBEDDED_WORKERS=1`）
-- [ ] 审计留存不低于监管要求的最短年限
-- [ ] `CHAT_EVENT_RETENTION_DAYS` 与产品确认的断线回放窗口一致（默认 7 天）
-- [ ] 搜索索引集群若在信任边界外，确认 `SEARCH_INDEX_BODY_SNIPPET_MAX_RUNES` 足够小
+- [ ] `SECURITY_REQUIRE_TLS=true` and `TRUSTED_PROXIES` configured accurately in production
+- [ ] `MESSAGE_ENCRYPTION_MASTER_KEY` injected from KMS/Secret Manager (never in images, compose files, or Git)
+- [ ] Retention TTLs reviewed with product and legal stakeholders
+- [ ] Cleanup worker running (`cmd/cleanup-worker` or `EMBEDDED_WORKERS=1`)
+- [ ] `AUDIT_LOG_RETENTION_DAYS` meets applicable statutory minimums
+- [ ] `CHAT_EVENT_RETENTION_DAYS` aligned with the intended reconnect replay window
+- [ ] `SEARCH_INDEX_BODY_SNIPPET_MAX_RUNES` minimized when Elasticsearch sits outside the core DB boundary
 
-## 新增迁移注意事项
+## Schema Migration Notes
 
-迁移是双轨的：生产走 `backend/migrations/0000xx_*.sql`（golang-migrate），测试走 `models.AllModels()` 的 AutoMigrate。新增模型时**两处都要加**，并同步：
+Schema changes follow a dual-track contract: production runs numbered SQL migrations under `backend/migrations/0000xx_*.sql` (`golang-migrate`), while test environments bootstrap from `models.AllModels()`. Whenever adding or altering tables/columns:
 
-1. 提升 `backend/internal/runtime/migrations.go` 中的 `currentSchemaVersion`
-2. 更新 `backend/internal/runtime/migrations_test.go` 的版本断言与字段清单
+1. Update the GORM model struct in `backend/internal/models/`.
+2. Add paired `*.up.sql` and `*.down.sql` migrations in `backend/migrations/`.
+3. Bump `currentSchemaVersion` in `backend/internal/runtime/migrations.go` (currently `21`).
+4. Update the version and schema assertions in `backend/internal/runtime/migrations_test.go`.
 
-当前 `currentSchemaVersion = 13`。
+## Related Documentation
 
-## 相关文档
-
-- [安全指南](deployment-security.md) — 通用基础设施与网络安全
-- [配置说明](../configuration/runtime.md) — 完整配置项参考
-- [隐私与账号注销支持材料](../../guides/operations/privacy-and-account-deletion.md) — 应用商店合规材料
+- [Security Guide](deployment-security.md) — general infrastructure and transport security
+- [Runtime Configuration](../configuration/runtime.md) — full configuration reference
+- [Privacy and Account Deletion Support](../../guides/operations/privacy-and-account-deletion.md) — app-store compliance and support runbook
