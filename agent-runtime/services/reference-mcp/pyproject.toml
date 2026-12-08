@@ -9,7 +9,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["mypy>=2.4.0,<3", "pytest>=9.1.1,<10", "ruff>=0.17.0,<0.18"]
+dev = ["mypy>=2.4.1,<3", "pytest>=9.1.1,<10", "ruff>=0.17.0,<0.18"]
 
 [tool.setuptools.packages.find]
 include = ["allcallall_reference_mcp*", "allcallall_interview_mcp*"]

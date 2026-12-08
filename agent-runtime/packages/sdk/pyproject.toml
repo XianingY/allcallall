@@ -5,7 +5,7 @@ description = "Typed Python SDK for AllCallAll Agent and RAG runtimes"
 requires-python = ">=3.11"
 dependencies = [
   "allcallall-shared>=0.1.0",
-  "httpx>=0.27,<1",
+  "httpx>=0.29.0,<1",
   "pydantic>=2.7,<3",
 ]
 

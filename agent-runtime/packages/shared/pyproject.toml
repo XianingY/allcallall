@@ -4,7 +4,7 @@ version = "0.1.0"
 description = "Shared models, utilities, and scoring for AllCallAll Python runtimes"
 requires-python = ">=3.11"
 dependencies = [
-  "pydantic>=2.7,<3",
+  "pydantic>=2.14.4,<3",
 ]
 
 [project.optional-dependencies]
