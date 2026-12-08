@@ -7,8 +7,8 @@ deployment, operations, and API contracts.
 English documentation is authoritative. Start with the root
 [project overview](../README.md), then use the task-oriented and reference pages
 below. Contributor workflow and project policies live in
-[CONTRIBUTING.md](../CONTRIBUTING.md), [SECURITY.md](../SECURITY.md), and
-[SUPPORT.md](../SUPPORT.md).
+[CONTRIBUTING.md](../.github/CONTRIBUTING.md), [SECURITY.md](../.github/SECURITY.md), and
+[SUPPORT.md](../.github/SUPPORT.md).
 
 ## Getting Started
 

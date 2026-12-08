@@ -11,8 +11,8 @@ on a best-effort basis without guaranteed response or resolution times.
 - Include the affected commit, environment, logs with secrets removed, and the
   smallest reproduction you can provide.
 
-Before opening an issue, check the [documentation index](docs/README.md),
-[quick start](docs/getting-started/quick-start.md), and existing issues.
+Before opening an issue, check the [documentation index](../docs/README.md),
+[quick start](../docs/getting-started/quick-start.md), and existing issues.
 
 ## What Not to Post Publicly
 

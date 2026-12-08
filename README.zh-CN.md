@@ -43,9 +43,9 @@ make run-rag-runtime
 ## 文档与参与
 
 - [文档索引](docs/README.md)
-- [贡献指南](CONTRIBUTING.md)
-- [安全策略](SECURITY.md)
-- [支持方式](SUPPORT.md)
-- [行为准则](CODE_OF_CONDUCT.md)
+- [贡献指南](.github/CONTRIBUTING.md)
+- [安全策略](.github/SECURITY.md)
+- [支持方式](.github/SUPPORT.md)
+- [行为准则](.github/CODE_OF_CONDUCT.md)
 
 项目仍处于 1.0 之前的活跃开发阶段。代码以 [MIT License](LICENSE) 发布。

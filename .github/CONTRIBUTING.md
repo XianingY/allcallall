@@ -80,5 +80,5 @@ the appropriate configured scope so it is not silently skipped.
 - Include screenshots or recordings for visible UI changes.
 - Keep generated files and their source changes in the same pull request.
 
-All contributions are licensed under the repository's [MIT License](LICENSE).
+All contributions are licensed under the repository's [MIT License](../LICENSE).
 Participation is governed by the [Code of Conduct](CODE_OF_CONDUCT.md).

@@ -14,7 +14,7 @@ and the Electron desktop shell.
 - `mobile/` — Expo native Android/iOS app.
 - `desktop/` — Electron wrapper around the web app.
 - `packages/` — shared TypeScript packages (`@allcallall/api-types`, `@allcallall/shared`).
-- `docs/` — maintained documentation set; entry point `docs/README.md` (`INDEX.md` is a compatibility pointer).
+- `docs/` — maintained documentation set; entry point `docs/README.md`.
 
 ## Build & test commands
 
@@ -123,6 +123,6 @@ Root Makefile:
 ## Docs entry points
 
 - `docs/README.md` — maintained documentation set (covers Go backend, clients, infra, and `docs/agent-runtime/`).
-- `INDEX.md`, `CLAUDE.md`, and `docs/reference/AGENTS.md` — compatibility pointers kept for
+- `CLAUDE.md` and `docs/reference/AGENTS.md` — compatibility pointers kept for
   old links and tooling conventions. **This root `AGENTS.md` is the single source of
   truth**; anything the pointers say that conflicts with it is out of date.

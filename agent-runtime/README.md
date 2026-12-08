@@ -76,4 +76,4 @@ RAG Runtime (`:8091`):
 - [Engineering harness](../docs/agent-runtime/evaluation/engineering-harness.md)
 - [Contract governance](../contracts/README.md)
 
-See root [CONTRIBUTING.md](../CONTRIBUTING.md), [SECURITY.md](../SECURITY.md), and [LICENSE](../LICENSE) for contribution and security policies.
+See [.github/CONTRIBUTING.md](../.github/CONTRIBUTING.md), [.github/SECURITY.md](../.github/SECURITY.md), and [LICENSE](../LICENSE) for contribution and security policies.

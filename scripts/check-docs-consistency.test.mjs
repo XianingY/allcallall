@@ -115,19 +115,19 @@ test("reports a compatibility pointer whose target is missing", async () => {
 
 test("reports missing or unlinked governance files", async () => {
   const root = await createRepository({
-    "README.md": "# Project\n\n[Contributing](CONTRIBUTING.md)\n",
+    "README.md": "# Project\n\n[Contributing](.github/CONTRIBUTING.md)\n",
     "docs/README.md": "# Documentation\n",
-    "CONTRIBUTING.md": "# Contributing\n",
-    "SECURITY.md": "# Security\n",
+    ".github/CONTRIBUTING.md": "# Contributing\n",
+    ".github/SECURITY.md": "# Security\n",
   });
 
   const failures = checkDocumentationTree(root);
 
   for (const governanceFile of [
     "LICENSE",
-    "SECURITY.md",
-    "CODE_OF_CONDUCT.md",
-    "SUPPORT.md",
+    ".github/SECURITY.md",
+    ".github/CODE_OF_CONDUCT.md",
+    ".github/SUPPORT.md",
   ]) {
     assert.ok(
       failures.some((failure) => failure.includes(governanceFile)),

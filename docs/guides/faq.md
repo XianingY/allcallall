@@ -75,4 +75,4 @@ In the platform Keychain/Keystore (native targets, with hardware-backed keystore
 
 ### Where is the documentation index?
 
-The canonical documentation index for the entire unified repository is [docs/README.md](../README.md) (with root [INDEX.md](../../INDEX.md) kept as a compatibility pointer).
+The canonical documentation index for the entire unified repository is [docs/README.md](../README.md).

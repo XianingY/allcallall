@@ -12,10 +12,10 @@ const DEFAULT_ROOT = resolve(import.meta.dirname, "..");
 const DOCUMENTATION_INDEX = "docs/README.md";
 const GOVERNANCE_FILES = [
   "LICENSE",
-  "CONTRIBUTING.md",
-  "SECURITY.md",
-  "CODE_OF_CONDUCT.md",
-  "SUPPORT.md",
+  ".github/CONTRIBUTING.md",
+  ".github/SECURITY.md",
+  ".github/CODE_OF_CONDUCT.md",
+  ".github/SUPPORT.md",
 ];
 const IGNORED_DIRECTORIES = new Set([
   ".git",

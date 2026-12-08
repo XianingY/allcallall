@@ -1,6 +1,6 @@
 # AllCallAll
 
-[简体中文](README.zh-CN.md) · [Documentation](docs/README.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
+[简体中文](README.zh-CN.md) · [Documentation](docs/README.md) · [Contributing](.github/CONTRIBUTING.md) · [Security](.github/SECURITY.md)
 
 AllCallAll is an open-source realtime collaboration platform with an AI Agent
 layer. It combines team conversations, meetings, recordings, transcripts,
@@ -122,8 +122,6 @@ and Agent runtime setup, follow the maintained [Quick Start](docs/getting-starte
 - [Deployment guide](docs/guides/deployment/deployment-guide.md)
 - [Message privacy and compliance](docs/reference/security/privacy-and-compliance.md)
 
-`INDEX.md` remains as a compatibility pointer for older links.
-
 ## Project Status
 
 AllCallAll is under active development and remains pre-1.0. The core product
@@ -141,8 +139,8 @@ several client test suites.
 
 ## Contributing
 
-Contributions are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md), follow the
-[Code of Conduct](CODE_OF_CONDUCT.md), and use the issue and pull-request
+Contributions are welcome. Read [CONTRIBUTING.md](.github/CONTRIBUTING.md), follow the
+[Code of Conduct](.github/CODE_OF_CONDUCT.md), and use the issue and pull-request
 templates. JavaScript dependency installation for `web/`, `mobile/`, and
 `desktop/` must always run from the repository root via `pnpm` so the root
 `pnpm-lock.yaml` remains authoritative; Python dependencies are managed via
@@ -151,8 +149,8 @@ templates. JavaScript dependency installation for `web/`, `mobile/`, and
 ## Security and Support
 
 Do not disclose vulnerabilities in public issues. Follow the private reporting
-instructions in [SECURITY.md](SECURITY.md). For usage questions, reproducible
-bugs, and feature discussions, see [SUPPORT.md](SUPPORT.md).
+instructions in [SECURITY.md](.github/SECURITY.md). For usage questions, reproducible
+bugs, and feature discussions, see [SUPPORT.md](.github/SUPPORT.md).
 
 ## License
 
