@@ -1,4 +1,4 @@
-FROM node:25-bookworm-slim@sha256:81db02c4b671288a03915da9534dbd54f96d0e7c24d80ccc54f5b36b2e684370 AS build
+FROM node:26-bookworm-slim@sha256:c54438ba7af5c051f986abcbd084d07111a0c442343f3c27941806a4dddcb57c AS build
 
 WORKDIR /src
 ARG PNPM_VERSION=10.34.9
@@ -21,7 +21,7 @@ ARG VITE_APP_VERSION=production
 ENV VITE_APP_VERSION=${VITE_APP_VERSION}
 RUN pnpm --filter allcallall-web run build
 
-FROM nginx:1.31-alpine@sha256:df221db836e1754089190208cee7eeda94f233197056426eda74a43ab1abeac2
+FROM nginx:1.31-alpine@sha256:7fc0fb4af7bf006aeb31aea88069976060f8f0a0a86b667126742cc17f4e31ae
 # Pin brotli-libs>=1.2.1-r0 to bust stale Buildx cache layers and fix CVE-2026-111497.
 RUN apk upgrade --no-cache && \
     apk add --no-cache "brotli-libs>=1.2.1-r0"
