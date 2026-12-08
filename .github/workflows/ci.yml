@@ -228,7 +228,10 @@ jobs:
           cache: pnpm
       - name: Install
         working-directory: .
-        run: pnpm install --frozen-lockfile --filter allcallall-web...
+        # Full hoisted workspace install avoids a pnpm nodeLinker=hoisted + --filter
+        # bug where conflicting transitive @firebase/util versions between mobile and web
+        # leave web/node_modules/@firebase/messaging unable to resolve @firebase/util.
+        run: pnpm install --frozen-lockfile
       - name: Contract check (verifies committed schema.d.ts matches docs/api/openapi.yaml)
         working-directory: web
         run: pnpm run contract:check
@@ -263,10 +266,12 @@ jobs:
           key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
       - name: Install Playwright Chromium
         working-directory: web
-        run: pnpm exec playwright install --with-deps chromium
+        # Invoke @playwright/test's own CLI directly so mobile's hoisted playwright
+        # version does not shadow web's @playwright/test runtime.
+        run: node ../node_modules/@playwright/test/cli.js install --with-deps chromium
       - name: Browser E2E
         working-directory: web
-        run: pnpm exec playwright test
+        run: node ../node_modules/@playwright/test/cli.js test
 
   authenticated-web-e2e:
     name: Authenticated Beta Web E2E
@@ -293,7 +298,7 @@ jobs:
       - name: Install
         if: ${{ env.WEB_SMOKE_BASE_URL != '' }}
         working-directory: .
-        run: pnpm install --frozen-lockfile --filter allcallall-web...
+        run: pnpm install --frozen-lockfile
       - name: Cache Playwright browsers
         if: ${{ env.WEB_SMOKE_BASE_URL != '' }}
         uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
@@ -303,13 +308,13 @@ jobs:
       - name: Install Playwright Chromium
         if: ${{ env.WEB_SMOKE_BASE_URL != '' }}
         working-directory: web
-        run: pnpm exec playwright install --with-deps chromium
+        run: node ../node_modules/@playwright/test/cli.js install --with-deps chromium
       - name: Authenticated Web smoke
         if: ${{ env.WEB_SMOKE_BASE_URL != '' }}
         working-directory: web
         env:
           WEB_E2E_BASE_URL: ${{ env.WEB_SMOKE_BASE_URL }}
-        run: pnpm exec playwright test --project=desktop
+        run: node ../node_modules/@playwright/test/cli.js test --project=desktop
 
   desktop:
     name: Desktop
