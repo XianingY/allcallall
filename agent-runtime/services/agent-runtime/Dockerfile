@@ -31,11 +31,11 @@ FROM python:3.14-slim@sha256:a2b82f3c48559aa0a8446d9af49826b6e2b2016f4cd2afabfe6
 RUN groupadd --gid 10001 appuser && \
     useradd --uid 10001 --gid appuser --no-create-home --shell /usr/sbin/nologin appuser
 
-# The base image's system setuptools vendors wheel 0.45.1 and jaraco.context
-# 5.3.0 under setuptools/_vendor/, both of which carry HIGH CVEs; upgrade it so
-# the vendored copies are the fixed versions. The app itself runs from
-# /app/.venv and never imports system setuptools.
-RUN pip install --no-cache-dir "setuptools>=84"
+# The app runs exclusively from /app/.venv as non-root and never needs system
+# pip or setuptools at runtime. Removing them eliminates CVEs in their vendored
+# copies (e.g. pip's vendored certifi CVE-2026-144304 and setuptools' vendored
+# wheel/jaraco.context) and reduces the runtime attack surface.
+RUN python -m pip uninstall -y --root-user-action=ignore pip setuptools
 
 WORKDIR /app
 
