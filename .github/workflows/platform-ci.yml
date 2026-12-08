@@ -26,7 +26,7 @@ jobs:
         # The in-tree copies were removed; see contracts/README.md.
         runtime: [agent-runtime, rag-runtime, sandbox-runner, reference-mcp]
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: Resolve pinned runtime SHA
         id: runtime-pin
         run: |
@@ -36,12 +36,12 @@ jobs:
             exit 1
           fi
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           repository: XianingY/allcallall-agent-runtime
           path: allcallall-agent-runtime
           ref: ${{ steps.runtime-pin.outputs.sha }}
-      - uses: actions/setup-python@v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
           python-version: "3.12"
           cache: pip
@@ -83,7 +83,7 @@ jobs:
           --health-timeout=5s
           --health-retries=20
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: Resolve pinned runtime SHA
         id: runtime-pin
         run: |
@@ -93,16 +93,16 @@ jobs:
             exit 1
           fi
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           repository: XianingY/allcallall-agent-runtime
           path: allcallall-agent-runtime
           ref: ${{ steps.runtime-pin.outputs.sha }}
-      - uses: actions/setup-go@v7
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
         with:
-          go-version: "1.26.x"
+          go-version: "1.27.x"
           cache-dependency-path: backend/go.sum
-      - uses: actions/setup-python@v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
           python-version: "3.12"
           cache: pip
@@ -144,7 +144,7 @@ jobs:
     runs-on: ubuntu-26.04
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: Resolve pinned runtime SHA
         id: runtime-pin
         run: |
@@ -154,14 +154,14 @@ jobs:
             exit 1
           fi
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           repository: XianingY/allcallall-agent-runtime
           path: allcallall-agent-runtime
           ref: ${{ steps.runtime-pin.outputs.sha }}
-      - uses: actions/setup-go@v7
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
         with:
-          go-version: "1.26.x"
+          go-version: "1.27.x"
           cache-dependency-path: backend/go.sum
       - name: Test sandbox packages
         working-directory: backend
@@ -181,7 +181,7 @@ jobs:
           ./internal/sandboxsupervisor
           ./cmd/sandbox-service
           ./cmd/sandbox-supervisor
-      - uses: actions/setup-python@v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
           python-version: "3.12"
           cache: pip
@@ -198,9 +198,9 @@ jobs:
     runs-on: ubuntu-26.04
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v7
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: "24"
           cache: pnpm
@@ -220,8 +220,8 @@ jobs:
     runs-on: ubuntu-26.04
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v7
-      - uses: azure/setup-helm@v5.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: azure/setup-helm@9bc31f4ebc9c6b171d7bfbaa5d006ae7abdb4310 # v5.0.1
         with:
           version: v3.17.3
       - name: Verify release manifest consistency
@@ -248,8 +248,9 @@ jobs:
             < /tmp/allcallall-production.yaml
       - name: Assert sandbox isolation controls
         run: |
-          python -m pip install --quiet PyYAML==6.0.3
-          python - <<'PY'
+          python3 -m venv /tmp/helm-venv
+          /tmp/helm-venv/bin/pip install --quiet PyYAML==6.0.3
+          /tmp/helm-venv/bin/python - <<'PY'
           import yaml
 
           with open("/tmp/allcallall.yaml", encoding="utf-8") as stream:
@@ -347,6 +348,45 @@ jobs:
           )
           assert sandbox_job_policy["spec"]["policyTypes"] == ["Ingress", "Egress"]
           assert not sandbox_job_policy["spec"].get("egress")
+
+          # Evaluate the UNION of all NetworkPolicies selecting sandbox-job pods:
+          # Kubernetes NetworkPolicies are additive, so checking only one policy
+          # can miss a cluster-wide policy (like -dns) that accidentally selects
+          # sandbox-job pods and opens DNS exfiltration.
+          sandbox_job_labels = {
+              "app.kubernetes.io/name": "allcallall",
+              "app.kubernetes.io/instance": "allcallall",
+              "app.kubernetes.io/component": "sandbox-job",
+          }
+
+          def matches_selector(selector, labels):
+              for k, v in (selector.get("matchLabels") or {}).items():
+                  if labels.get(k) != v:
+                      return False
+              for expr in selector.get("matchExpressions") or []:
+                  key = expr["key"]
+                  op = expr["operator"]
+                  vals = set(expr.get("values") or [])
+                  if op == "In" and labels.get(key) not in vals:
+                      return False
+                  if op == "NotIn" and labels.get(key) in vals:
+                      return False
+                  if op == "Exists" and key not in labels:
+                      return False
+                  if op == "DoesNotExist" and key in labels:
+                      return False
+              return True
+
+          matching_egress_policies = [
+              p for p in policies
+              if "Egress" in (p["spec"].get("policyTypes") or [])
+              and matches_selector(p["spec"].get("podSelector") or {}, sandbox_job_labels)
+          ]
+          for p in matching_egress_policies:
+              egress_rules = p["spec"].get("egress") or []
+              for rule in egress_rules:
+                  ports = {port.get("port") for port in (rule.get("ports") or [])}
+                  assert 53 not in ports, f"sandbox-job must not have DNS egress via {p['metadata']['name']}"
           PY
 
   images:
@@ -360,31 +400,40 @@ jobs:
           - name: backend
             context: backend
             dockerfile: backend/Dockerfile
+            needs_runtime: false
           - name: sandbox-control-plane
             context: backend
             dockerfile: backend/Dockerfile.sandbox
+            needs_runtime: false
           - name: sandbox-supervisor
             context: backend
             dockerfile: backend/Dockerfile.supervisor
+            needs_runtime: false
           - name: elasticsearch-ik
             context: infra/elasticsearch
             dockerfile: infra/elasticsearch/Dockerfile
+            needs_runtime: false
           # Python runtimes now build from the standalone repo (XianingY/allcallall-agent-runtime).
           - name: agent-runtime
             context: allcallall-agent-runtime
             dockerfile: allcallall-agent-runtime/services/agent-runtime/Dockerfile
+            needs_runtime: true
           - name: rag-runtime
             context: allcallall-agent-runtime
             dockerfile: allcallall-agent-runtime/services/rag-runtime/Dockerfile
+            needs_runtime: true
           - name: sandbox-runner
             context: allcallall-agent-runtime/services/sandbox-runner
             dockerfile: allcallall-agent-runtime/services/sandbox-runner/Dockerfile
+            needs_runtime: true
           - name: web
             context: .
             dockerfile: infra/Dockerfile.web
+            needs_runtime: false
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: Resolve pinned runtime SHA
+        if: ${{ matrix.needs_runtime }}
         id: runtime-pin
         run: |
           sha=$(awk '/^  allcallall-agent-runtime:/{f=1;next} f&&/^    sha:/{print $2;exit}' release/manifest.yaml)
@@ -393,14 +442,15 @@ jobs:
             exit 1
           fi
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        if: ${{ matrix.needs_runtime }}
         with:
           repository: XianingY/allcallall-agent-runtime
           path: allcallall-agent-runtime
           ref: ${{ steps.runtime-pin.outputs.sha }}
-      - uses: docker/setup-buildx-action@v4
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
       - name: Build current commit
-        uses: docker/build-push-action@v7
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
         with:
           context: ${{ matrix.context }}
           file: ${{ matrix.dockerfile }}
@@ -410,7 +460,7 @@ jobs:
           cache-from: type=gha,scope=${{ matrix.name }}
           cache-to: type=gha,mode=max,scope=${{ matrix.name }}
       - name: Scan image
-        uses: aquasecurity/trivy-action@v0.36.0
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           image-ref: allcallall-ci/${{ matrix.name }}:${{ github.sha }}
           format: table

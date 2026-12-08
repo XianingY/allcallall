@@ -11,14 +11,18 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: nightly-main-sync
+  cancel-in-progress: false
+
 jobs:
   main-sync:
     name: main vs runtime main
     runs-on: ubuntu-26.04
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           repository: XianingY/allcallall-agent-runtime
           path: allcallall-agent-runtime
@@ -31,7 +35,7 @@ jobs:
           if [ "$pinned" != "$head" ]; then
             echo "::warning::runtime main has moved past the pinned SHA; re-pin release/manifest.yaml"
           fi
-      - uses: actions/setup-python@v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
           python-version: "3.12"
           cache: pip
@@ -39,12 +43,16 @@ jobs:
             allcallall-agent-runtime/packages/shared/pyproject.toml
             allcallall-agent-runtime/services/agent-runtime/pyproject.toml
             allcallall-agent-runtime/services/rag-runtime/pyproject.toml
+            allcallall-agent-runtime/services/sandbox-runner/pyproject.toml
+            allcallall-agent-runtime/services/reference-mcp/pyproject.toml
       - name: Install runtime dependencies
         run: |
           python -m pip install --upgrade pip
           python -m pip install "./allcallall-agent-runtime/packages/shared[dev]"
           python -m pip install -e "./allcallall-agent-runtime/services/agent-runtime[dev]"
           python -m pip install -e "./allcallall-agent-runtime/services/rag-runtime[dev]"
+          python -m pip install -e "./allcallall-agent-runtime/services/sandbox-runner[dev]"
+          python -m pip install -e "./allcallall-agent-runtime/services/reference-mcp[dev]"
       - name: Contracts check
         working-directory: allcallall-agent-runtime
         run: python scripts/generate_contracts.py --check
@@ -53,4 +61,10 @@ jobs:
         run: python -m pytest -q
       - name: RAG runtime tests
         working-directory: allcallall-agent-runtime/services/rag-runtime
+        run: python -m pytest -q
+      - name: Sandbox runner tests
+        working-directory: allcallall-agent-runtime/services/sandbox-runner
+        run: python -m pytest -q
+      - name: Reference MCP tests
+        working-directory: allcallall-agent-runtime/services/reference-mcp
         run: python -m pytest -q

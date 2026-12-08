@@ -6,15 +6,22 @@ on:
     - cron: "0 6 2 1 *"
   workflow_dispatch:
 
+permissions:
+  contents: read
+
+concurrency:
+  group: compliance-annual
+  cancel-in-progress: false
+
 jobs:
   audit:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-go@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
         with:
-          go-version: "1.26.x"
+          go-version: "1.27.x"
 
       # 供 opsjobs.RunAnnualAudit 评估态势与到期项。
       #
@@ -47,17 +54,18 @@ jobs:
         run: go run ./cmd/opsaudit -report compliance -out ../compliance-audit.json
 
       - name: Upload audit report
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: compliance-audit
           path: compliance-audit.json
 
-      # 年检不达标（overall=fail）则让流水线失败，触发人工介入
+      # 年检非完全通过（fail / review / 缺失）一律让流水线失败，触发人工介入
       - name: Evaluate result
         run: |
-          overall=$(jq -r '.compliance.overall' compliance-audit.json)
-          echo "Audit overall: $overall"
-          if [ "$overall" = "fail" ]; then
-            echo "::error::Annual compliance audit failed — manual remediation required"
+          set -euo pipefail
+          overall=$(jq -r '.compliance.overall // empty' compliance-audit.json)
+          echo "Audit overall: ${overall:-<empty>}"
+          if [ "$overall" != "pass" ]; then
+            echo "::error::Annual compliance audit did not pass (overall=${overall:-empty}) — manual remediation required"
             exit 1
           fi
