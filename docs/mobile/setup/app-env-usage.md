@@ -36,7 +36,7 @@ Android dev client:
 cd mobile
 EXPO_PUBLIC_API_HTTP=http://127.0.0.1:8080 \
 EXPO_PUBLIC_API_WS=ws://127.0.0.1:8080 \
-npm run start:dev-client
+pnpm run start:dev-client
 ```
 
 Native restricted network:
@@ -47,7 +47,7 @@ EXPO_PUBLIC_API_WS=wss://api.example.com \
 EXPO_PUBLIC_FORCE_TLS=1 \
 EXPO_PUBLIC_RESTRICTED_NETWORK=1 \
 EXPO_PUBLIC_SIGNALING_TRANSPORT=poll \
-npm run start:dev-client
+pnpm run start:dev-client
 ```
 
 ## Verification
@@ -55,6 +55,6 @@ npm run start:dev-client
 ```bash
 cd mobile
 bash scripts/verify-app-env.sh
-npx tsc --noEmit
-npm run lint
+pnpm run typecheck
+pnpm run lint
 ```

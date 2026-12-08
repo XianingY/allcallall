@@ -4,18 +4,19 @@ AllCallAll Web is the independent React + Vite app in `web/`. Browser smoke test
 
 ## Local Static Build Smoke
 
+Install workspace dependencies once from the repository root (`pnpm install --frozen-lockfile`), then build and preview:
+
 ```bash
 cd web
-npm install
-npm run build
-npx vite preview --host 127.0.0.1 --port 4173
+pnpm run build
+pnpm exec vite preview --host 127.0.0.1 --port 4173
 ```
 
 In another terminal:
 
 ```bash
 cd web
-WEB_E2E_BASE_URL=http://127.0.0.1:4173 npx playwright test
+WEB_E2E_BASE_URL=http://127.0.0.1:4173 pnpm run e2e
 ```
 
 The Playwright suite covers unauthenticated route guards, protected app shell behavior, responsive layout, Agent Lab, knowledge center, settings, billing stubs, notification setup states, transcript timeline states, and core navigation.
@@ -24,14 +25,14 @@ The Playwright suite covers unauthenticated route guards, protected app shell be
 
 ```bash
 cd web
-VITE_API_BASE_URL=http://127.0.0.1:8080/api/v1 npm run dev -- --host 127.0.0.1
+VITE_API_BASE_URL=http://127.0.0.1:8080/api/v1 pnpm run dev -- --host 127.0.0.1
 ```
 
 Then run:
 
 ```bash
 cd web
-WEB_E2E_BASE_URL=http://127.0.0.1:5173 npx playwright test
+WEB_E2E_BASE_URL=http://127.0.0.1:5173 pnpm run e2e
 ```
 
 Useful direct routes:
@@ -56,7 +57,7 @@ cd web
 WEB_E2E_BASE_URL=https://app.example.com \
 WEB_E2E_EMAIL=user@example.com \
 WEB_E2E_PASSWORD='password' \
-npx playwright test
+pnpm run e2e
 ```
 
 Manual Beta checks that still need a real browser, media device, TURN/TLS endpoint, and backend data:

@@ -31,8 +31,8 @@ This matrix tracks the primary Web app after the migration from Expo Web to `web
 Current local gates:
 
 ```bash
-cd web && npm run typecheck && npm run lint && npm test && npm run build && npx playwright test
-cd desktop && npm run check
+cd web && pnpm run typecheck && pnpm run lint && pnpm test && pnpm run build && pnpm run e2e
+cd desktop && pnpm run check && pnpm run lint
 MYSQL_ROOT_PASSWORD=root MYSQL_PASSWORD=password REDIS_PASSWORD=redis JWT_SECRET=jwt MAIL_PASSWORD=mail TURN_HOST=turn.example.com TURN_REALM=turn.example.com TURN_USERNAME=turn TURN_PASSWORD=turn docker compose -f infra/docker-compose.production.yml config
 docker build -f infra/Dockerfile.web -t allcallall-web .
 ```

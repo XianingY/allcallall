@@ -15,9 +15,9 @@ Run the Web app:
 
 ```bash
 cd /path/to/AllCallAll
-npm ci
+pnpm install --frozen-lockfile
 cd web
-npm run dev
+pnpm run dev
 ```
 
 Vite serves `http://localhost:5173` and proxies `/api` plus WebSocket traffic to `http://127.0.0.1:8080`.
@@ -62,12 +62,12 @@ Web verification:
 
 ```bash
 cd web
-npm run generate:api
-npm run typecheck
-npm run lint
-npm test
-npm run build
-npx playwright test
+pnpm run generate:api
+pnpm run typecheck
+pnpm run lint
+pnpm test
+pnpm run build
+pnpm run e2e
 ```
 
 Production Web config is generated at container startup as `/config.js` from public runtime variables:
@@ -82,17 +82,18 @@ Production Web config is generated at container startup as `/config.js` from pub
 Desktop is an Electron shell around the Web client. Keep business logic in `web/`, not in Electron.
 
 ```bash
+# Install workspace dependencies from the repository root first (`pnpm install --frozen-lockfile`).
 cd desktop
-npm install
-ALLCALLALL_WEB_URL=http://localhost:5173 npm run dev
+ALLCALLALL_WEB_URL=http://localhost:5173 pnpm run dev
 ```
 
 Desktop checks:
 
 ```bash
 cd desktop
-npm run check
-npm run build
+pnpm run check
+pnpm run lint
+pnpm run build
 ```
 
 Desktop behavior:
@@ -106,7 +107,7 @@ Desktop behavior:
 
 ## Deployment
 
-Production Compose builds `infra/Dockerfile.web`, which runs `npm run build` in `web/` and serves `web/dist` through Nginx. Nginx disables long-term caching for `index.html`, `config.js`, and `firebase-messaging-sw.js`; hashed assets under `/assets/` are cached immutably.
+Production Compose builds `infra/Dockerfile.web`, which runs `pnpm --filter allcallall-web run build` and serves `web/dist` through Nginx. Nginx disables long-term caching for `index.html`, `config.js`, and `firebase-messaging-sw.js`; hashed assets under `/assets/` are cached immutably.
 
 Legacy browser URLs:
 

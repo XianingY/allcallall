@@ -15,10 +15,10 @@ AllCallAll 是一个开源的实时协作与 AI Agent 平台，将团队会话�
 
 ## 快速开始
 
-准备 Go 1.26、Node.js 24、pnpm 10 和 Docker Compose，然后在仓库根目录执行：
+准备 Go 1.27、Node.js 24、pnpm 10、Python 3.12（配合 `uv`，运行 Agent/RAG 服务时需要）和 Docker Compose，然后在仓库根目录执行：
 
 ```bash
-pnpm install --frozen-lockfile
+make setup
 ./scripts/development/start-services.sh
 ```
 
@@ -29,10 +29,12 @@ cd backend
 CONFIG_PATH=./configs/config.yaml go run ./cmd/server
 ```
 
-另开终端启动 Web：
+另开终端启动 Web（以及可选的 Python Agent / RAG 运行时）：
 
 ```bash
 pnpm --filter allcallall-web run dev
+make run-agent-runtime
+make run-rag-runtime
 ```
 
 更完整的本地、移动端、桌面端及 Agent Runtime 配置，请阅读

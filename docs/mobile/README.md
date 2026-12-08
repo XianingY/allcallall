@@ -36,28 +36,28 @@ Detailed references:
 
 ```bash
 cd ../.. # repository root when starting from docs/mobile
-npm ci
+pnpm install --frozen-lockfile
 adb reverse tcp:8080 tcp:8080
 adb reverse tcp:8081 tcp:8081
 cd mobile
-npm run start:dev-client
+pnpm run start:dev-client
 ```
 
 Build/install the dev client:
 
 ```bash
 cd mobile
-npm run android
+pnpm run android
 ```
 
 ## Quality Gates
 
 ```bash
 cd mobile
-npm run test:unit
-npm run test:jest
-npm run typecheck
-npm run lint
+pnpm run test:unit
+pnpm run test:jest
+pnpm run typecheck
+pnpm run lint
 ```
 
 Mobile intentionally uses two test runners. Pure TypeScript logic runs through
@@ -70,11 +70,11 @@ This package no longer owns the production Web export. Run browser checks from `
 
 ```bash
 cd web
-npm run typecheck
-npm run lint
-npm test
-npm run build
-npx playwright test
+pnpm run typecheck
+pnpm run lint
+pnpm test
+pnpm run build
+pnpm run e2e
 ```
 
 ## Important Source Areas

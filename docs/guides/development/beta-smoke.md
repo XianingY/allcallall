@@ -19,7 +19,7 @@ Out of scope for this checklist:
 
 - Public SaaS launch readiness.
 - SSO/SCIM, complex enterprise RBAC, K8s, multi-media-node failover.
-- Transcript editing and audit-versioning.
+- Optional transcript editing and revision checks (implemented; see `docs/features/transcript-editing.md`).
 - RevenueCat and Web Push commercial/operational validation.
 
 ## Required Beta Provider Settings
@@ -126,7 +126,7 @@ The seed does not create real audio bytes. It is useful for UI and Agent groundi
 ```bash
 cd backend && go test ./internal/collaboration ./internal/handlers ./internal/server
 cd backend && go test ./cmd/chat-ws-replay-bench ./cmd/beta-seed
-cd web && npm run typecheck && npm run lint && npm run test && npm run build
+cd web && pnpm run typecheck && pnpm run lint && pnpm test && pnpm run build
 docker compose -f infra/docker-compose.production.yml config
 ```
 

@@ -229,14 +229,14 @@ curl -H "Authorization: Bearer $TOKEN" \
 
 Known checks:
 
-- `cd mobile && npm run test:unit`
-- `cd mobile && npx tsc --noEmit`
-- `cd mobile && npm run lint`
-- `cd web && npm run typecheck`
-- `cd web && npm run lint`
-- `cd web && npm test`
-- `cd web && npm run build`
-- `cd web && npx playwright test`
+- `cd mobile && pnpm run test:unit`
+- `cd mobile && pnpm run typecheck`
+- `cd mobile && pnpm run lint`
+- `cd web && pnpm run typecheck`
+- `cd web && pnpm run lint`
+- `cd web && pnpm test`
+- `cd web && pnpm run build`
+- `cd web && pnpm run e2e`
 
 Common causes:
 
@@ -249,15 +249,15 @@ Local reproduction:
 
 ```bash
 cd mobile
-npm run test:unit
-npx tsc --noEmit
-npm run lint
+pnpm run test:unit
+pnpm run typecheck
+pnpm run lint
 cd ../web
-npm run typecheck
-npm run lint
-npm test
-npm run build
-npx playwright test
+pnpm run typecheck
+pnpm run lint
+pnpm test
+pnpm run build
+pnpm run e2e
 ```
 
 ## Interview Demo Fails

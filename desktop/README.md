@@ -15,32 +15,33 @@ using those paths while new code targets the responsibility-specific modules.
 
 ## Local development
 
-Install dependencies once from the repository root, then start the Web client
-and Electron in separate terminals:
+Install workspace dependencies once from the repository root, then start the Web
+client and Electron in separate terminals:
 
 ```bash
 cd ..
-npm ci
+pnpm install --frozen-lockfile
 cd web
-npm run dev
+pnpm run dev
 ```
 
 ```bash
 cd desktop
-npm run dev
+pnpm run dev
 ```
 
 ## Checks and packaging
 
 ```bash
 cd desktop
-npm run check
-npm run build
+pnpm run check
+pnpm run lint
+pnpm run build
 ```
 
-`npm run build` creates an unpacked Electron app in `desktop/dist` for smoke testing. Use `npm run dist` only when you are ready to create platform installers.
+`pnpm run build` creates an unpacked Electron app in `desktop/dist` for smoke testing. Use `pnpm run dist` only when you are ready to create platform installers.
 
-`npm run check` also validates desktop deep-link normalization without starting Electron. This covers:
+`pnpm run check` also validates desktop deep-link normalization without starting Electron. This covers:
 
 - `allcallall://rooms/:roomId`
 - `allcallall://meetings/:roomId`

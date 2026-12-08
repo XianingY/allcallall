@@ -4,8 +4,9 @@ This is the shortest current path to run the backend API and Web surface locally
 
 ## Prerequisites
 
-- Go 1.24+
-- Node.js compatible with the Vite Web app and Expo native toolchain.
+- Go 1.27+
+- Node.js 24 with pnpm 10 (`pnpm install --frozen-lockfile` from repository root)
+- Python 3.12 with `uv` (optional, for in-repo `agent-runtime/` services)
 - Docker / Docker Compose
 - MySQL and Redis through `infra/docker-compose.yml`
 
@@ -80,10 +81,11 @@ The command creates owner/member accounts, an organization, a team, a conversati
 
 ## 5. Run Web Workspace
 
+Install JavaScript workspace dependencies once from the repository root, then start Web:
+
 ```bash
-cd web
-npm install
-npm run dev
+pnpm install --frozen-lockfile
+pnpm --filter allcallall-web run dev
 ```
 
 The Vite dev server listens on `http://localhost:5173` and proxies `/api` plus WebSocket traffic to the backend at `http://127.0.0.1:8080`.
@@ -104,7 +106,7 @@ adb reverse tcp:8080 tcp:8080
 adb reverse tcp:8081 tcp:8081
 
 cd mobile
-npm run start:dev-client
+pnpm run start:dev-client
 ```
 
 Mobile native runtime config uses `EXPO_PUBLIC_*` only. Browser runtime config belongs to the `web/` app and production `/config.js`. `APP_ENV` is historical.
@@ -146,9 +148,9 @@ This starts the portfolio/demo topology: API, gRPC User Service, standalone work
 
 ```bash
 cd backend && go test ./... && go vet ./...
-cd web && npm run typecheck && npm run lint && npm test && npm run build
-cd mobile && npm run test:unit && npx tsc --noEmit && npm run lint
-cd desktop && npm run check && npm run build
+cd web && pnpm run typecheck && pnpm run lint && pnpm test && pnpm run build
+cd mobile && pnpm test && pnpm run typecheck && pnpm run lint
+cd desktop && pnpm run check && pnpm run lint && pnpm run build
 ```
 
 Use narrower checks while developing, then broaden before committing shared behavior changes.

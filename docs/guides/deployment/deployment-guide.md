@@ -37,7 +37,7 @@ docker compose -f infra/docker-compose.yml \
   up api user-service outbox-worker data-worker search-worker kafka elasticsearch
 ```
 
-This topology demonstrates gRPC auth validation, Kafka-compatible settlement, Elasticsearch search, and standalone workers. Kubernetes is intentionally not implemented.
+This topology demonstrates gRPC auth validation, Kafka-compatible settlement, Elasticsearch search, and standalone workers in Docker Compose. For production Kubernetes deployment, use the Helm chart in `infra/helm/allcallall/` (see [Agent Platform Kubernetes Deployment](./agent-platform-kubernetes.md)).
 
 ### 4. Single-node Beta Stack
 
@@ -180,9 +180,9 @@ For the product-level 3-6 person validation path, use the [Beta Smoke Checklist]
 ## Web / Android / Desktop Checks
 
 ```bash
-cd web && npm run typecheck && npm run lint && npm test && npm run build && npx playwright test
-cd mobile && npm run test:unit && npx tsc --noEmit && npm run lint
-cd desktop && npm run check && npm run build
+cd web && pnpm run typecheck && pnpm run lint && pnpm test && pnpm run build && pnpm run e2e
+cd mobile && pnpm test && pnpm run typecheck && pnpm run lint
+cd desktop && pnpm run check && pnpm run lint && pnpm run build
 ```
 
 Manual smoke:
@@ -204,7 +204,7 @@ This creates a small owner/member workspace with sample chat, organization admin
 
 ## Scope Boundaries
 
-- Kubernetes is out of scope.
+- This document covers local and single-node Docker Compose Beta shapes; Kubernetes production controls live in [Agent Platform Kubernetes Deployment](./agent-platform-kubernetes.md).
 - The Beta supports OpenAI-compatible recording transcription and local/S3 recording reads. Real provider smoke tests require externally supplied credentials.
 - Web billing and Web Push are implemented in the primary Web app, but require RevenueCat/Firebase public config plus backend FCM service-account config.
 
