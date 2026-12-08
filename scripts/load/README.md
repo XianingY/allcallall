@@ -416,6 +416,6 @@ The suite wrapper also writes a Markdown summary and full artifacts to a tempora
 - The `real-provider-canary` profile requires explicit opt-in via `ALLOW_REAL_PROVIDER_CANARY=1` and is capped at 10 runs / concurrency 1.
 - Do not commit `.env`, `.omo`, `.workbuddy`, `.playwright-mcp/`, `output/`, credentials, or load-test authentication artifacts.
 
-### Repository SHAs
+### Repository SHA
 
-The suite records the AllCallAll worktree SHA (`git rev-parse HEAD`) and the sibling agent-runtime repo SHA (`../allcallall-agent-runtime`). If the sibling repo is not checked out, the runtime SHA is recorded as `"unknown"`.
+The suite records the unified AllCallAll repository SHA (`git rev-parse HEAD`) for both the Go backend and in-repo `agent-runtime/` workspace.

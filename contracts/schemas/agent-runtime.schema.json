@@ -1,0 +1,5962 @@
+{
+  "MeetingBriefRequest": {
+    "$defs": {
+      "AgenticRAGConfig": {
+        "additionalProperties": false,
+        "properties": {
+          "enabled": {
+            "default": false,
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "max_steps": {
+            "default": 3,
+            "title": "Max Steps",
+            "type": "integer"
+          },
+          "allowed_source_types": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Allowed Source Types",
+            "type": "array"
+          },
+          "min_confidence": {
+            "default": 0.6,
+            "title": "Min Confidence",
+            "type": "number"
+          }
+        },
+        "title": "AgenticRAGConfig",
+        "type": "object"
+      },
+      "ContextChunk": {
+        "properties": {
+          "chunk_id": {
+            "default": "",
+            "title": "Chunk Id",
+            "type": "string"
+          },
+          "source_type": {
+            "title": "Source Type",
+            "type": "string"
+          },
+          "source_id": {
+            "title": "Source Id",
+            "type": "string"
+          },
+          "source_title": {
+            "default": "",
+            "title": "Source Title",
+            "type": "string"
+          },
+          "title": {
+            "default": "",
+            "title": "Title",
+            "type": "string"
+          },
+          "snippet": {
+            "title": "Snippet",
+            "type": "string"
+          },
+          "score": {
+            "default": 0,
+            "title": "Score",
+            "type": "integer"
+          },
+          "retrieval_mode": {
+            "default": "",
+            "title": "Retrieval Mode",
+            "type": "string"
+          },
+          "bm25_rank": {
+            "default": 0,
+            "title": "Bm25 Rank",
+            "type": "integer"
+          },
+          "vector_rank": {
+            "default": 0,
+            "title": "Vector Rank",
+            "type": "integer"
+          },
+          "rrf_score": {
+            "default": 0,
+            "title": "Rrf Score",
+            "type": "number"
+          },
+          "bm25_score": {
+            "default": 0,
+            "title": "Bm25 Score",
+            "type": "number"
+          },
+          "vector_score": {
+            "default": 0,
+            "title": "Vector Score",
+            "type": "number"
+          },
+          "rerank_score": {
+            "default": 0,
+            "title": "Rerank Score",
+            "type": "number"
+          },
+          "rerank_reason": {
+            "default": "",
+            "title": "Rerank Reason",
+            "type": "string"
+          },
+          "final_rank": {
+            "default": 0,
+            "title": "Final Rank",
+            "type": "integer"
+          },
+          "recording_session_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Recording Session Id"
+          },
+          "recording_file_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Recording File Id"
+          },
+          "transcript_segment_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Transcript Segment Id"
+          },
+          "start_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Start Ms"
+          },
+          "end_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "End Ms"
+          }
+        },
+        "required": [
+          "source_type",
+          "source_id",
+          "snippet"
+        ],
+        "title": "ContextChunk",
+        "type": "object"
+      },
+      "ContextManifest": {
+        "description": "Context-collection accounting emitted by the Go backend.",
+        "properties": {
+          "selected": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Selected",
+            "type": "object"
+          },
+          "truncated": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Truncated",
+            "type": "array"
+          },
+          "serialized_bytes": {
+            "default": 0,
+            "title": "Serialized Bytes",
+            "type": "integer"
+          },
+          "estimated_tokens": {
+            "default": 0,
+            "title": "Estimated Tokens",
+            "type": "integer"
+          },
+          "sql_statements": {
+            "default": 0,
+            "title": "Sql Statements",
+            "type": "integer"
+          }
+        },
+        "title": "ContextManifest",
+        "type": "object"
+      },
+      "ConversationMessage": {
+        "properties": {
+          "id": {
+            "default": 0,
+            "title": "Id",
+            "type": "integer"
+          },
+          "sender_id": {
+            "default": 0,
+            "title": "Sender Id",
+            "type": "integer"
+          },
+          "body": {
+            "default": "",
+            "title": "Body",
+            "type": "string"
+          },
+          "created_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Created At"
+          }
+        },
+        "title": "ConversationMessage",
+        "type": "object"
+      },
+      "ConversationNote": {
+        "properties": {
+          "id": {
+            "default": 0,
+            "title": "Id",
+            "type": "integer"
+          },
+          "author_id": {
+            "default": 0,
+            "title": "Author Id",
+            "type": "integer"
+          },
+          "body": {
+            "default": "",
+            "title": "Body",
+            "type": "string"
+          },
+          "created_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Created At"
+          }
+        },
+        "title": "ConversationNote",
+        "type": "object"
+      },
+      "InputAttachment": {
+        "description": "Optional non-text input metadata preprocessed by the Go backend.",
+        "properties": {
+          "attachment_id": {
+            "default": "",
+            "title": "Attachment Id",
+            "type": "string"
+          },
+          "modality": {
+            "default": "file",
+            "enum": [
+              "text",
+              "image",
+              "audio",
+              "video",
+              "file"
+            ],
+            "title": "Modality",
+            "type": "string"
+          },
+          "filename": {
+            "default": "",
+            "title": "Filename",
+            "type": "string"
+          },
+          "mime_type": {
+            "default": "",
+            "title": "Mime Type",
+            "type": "string"
+          },
+          "size_bytes": {
+            "default": 0,
+            "title": "Size Bytes",
+            "type": "integer"
+          },
+          "uri": {
+            "default": "",
+            "title": "Uri",
+            "type": "string"
+          },
+          "description": {
+            "default": "",
+            "title": "Description",
+            "type": "string"
+          },
+          "extracted_text": {
+            "default": "",
+            "title": "Extracted Text",
+            "type": "string"
+          },
+          "ocr_text": {
+            "default": "",
+            "title": "Ocr Text",
+            "type": "string"
+          },
+          "caption_text": {
+            "default": "",
+            "title": "Caption Text",
+            "type": "string"
+          },
+          "transcript_text": {
+            "default": "",
+            "title": "Transcript Text",
+            "type": "string"
+          },
+          "metadata": {
+            "additionalProperties": true,
+            "title": "Metadata",
+            "type": "object"
+          }
+        },
+        "title": "InputAttachment",
+        "type": "object"
+      },
+      "MeetingTranscriptSegment": {
+        "properties": {
+          "id": {
+            "default": 0,
+            "title": "Id",
+            "type": "integer"
+          },
+          "recording_session_id": {
+            "default": 0,
+            "title": "Recording Session Id",
+            "type": "integer"
+          },
+          "recording_file_id": {
+            "default": 0,
+            "title": "Recording File Id",
+            "type": "integer"
+          },
+          "start_ms": {
+            "default": 0,
+            "title": "Start Ms",
+            "type": "integer"
+          },
+          "end_ms": {
+            "default": 0,
+            "title": "End Ms",
+            "type": "integer"
+          },
+          "text": {
+            "default": "",
+            "title": "Text",
+            "type": "string"
+          },
+          "speaker": {
+            "default": "",
+            "title": "Speaker",
+            "type": "string"
+          }
+        },
+        "title": "MeetingTranscriptSegment",
+        "type": "object"
+      },
+      "ToolPolicy": {
+        "properties": {
+          "read_tools": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Read Tools",
+            "type": "array"
+          },
+          "write_tools": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Write Tools",
+            "type": "array"
+          }
+        },
+        "title": "ToolPolicy",
+        "type": "object"
+      }
+    },
+    "additionalProperties": false,
+    "properties": {
+      "request_id": {
+        "default": "",
+        "title": "Request Id",
+        "type": "string"
+      },
+      "execution_id": {
+        "default": "",
+        "title": "Execution Id",
+        "type": "string"
+      },
+      "expected_checkpoint_version": {
+        "default": 0,
+        "title": "Expected Checkpoint Version",
+        "type": "integer"
+      },
+      "tool_capability": {
+        "default": "",
+        "title": "Tool Capability",
+        "type": "string"
+      },
+      "organization_id": {
+        "title": "Organization Id",
+        "type": "integer"
+      },
+      "user_id": {
+        "title": "User Id",
+        "type": "integer"
+      },
+      "conversation_id": {
+        "title": "Conversation Id",
+        "type": "integer"
+      },
+      "agent_run_id": {
+        "default": 0,
+        "title": "Agent Run Id",
+        "type": "integer"
+      },
+      "workflow_run_id": {
+        "title": "Workflow Run Id",
+        "type": "integer"
+      },
+      "preset": {
+        "default": "meeting_brief",
+        "title": "Preset",
+        "type": "string"
+      },
+      "goal": {
+        "title": "Goal",
+        "type": "string"
+      },
+      "messages": {
+        "items": {
+          "$ref": "#/$defs/ConversationMessage"
+        },
+        "title": "Messages",
+        "type": "array"
+      },
+      "notes": {
+        "items": {
+          "$ref": "#/$defs/ConversationNote"
+        },
+        "title": "Notes",
+        "type": "array"
+      },
+      "meeting_transcripts": {
+        "items": {
+          "$ref": "#/$defs/MeetingTranscriptSegment"
+        },
+        "title": "Meeting Transcripts",
+        "type": "array"
+      },
+      "context_chunks": {
+        "items": {
+          "$ref": "#/$defs/ContextChunk"
+        },
+        "title": "Context Chunks",
+        "type": "array"
+      },
+      "attachments": {
+        "items": {
+          "$ref": "#/$defs/InputAttachment"
+        },
+        "title": "Attachments",
+        "type": "array"
+      },
+      "tool_policy": {
+        "$ref": "#/$defs/ToolPolicy"
+      },
+      "max_iterations": {
+        "additionalProperties": {
+          "type": "integer"
+        },
+        "title": "Max Iterations",
+        "type": "object"
+      },
+      "agentic_rag": {
+        "$ref": "#/$defs/AgenticRAGConfig"
+      },
+      "model_history": {
+        "default": "",
+        "title": "Model History",
+        "type": "string"
+      },
+      "long_term_memory": {
+        "items": {
+          "type": "string"
+        },
+        "title": "Long Term Memory",
+        "type": "array"
+      },
+      "retrieval_mode": {
+        "default": "hybrid",
+        "enum": [
+          "go_context",
+          "rag_runtime",
+          "hybrid"
+        ],
+        "title": "Retrieval Mode",
+        "type": "string"
+      },
+      "context_fingerprint": {
+        "default": "",
+        "title": "Context Fingerprint",
+        "type": "string"
+      },
+      "corpus_version": {
+        "default": "",
+        "title": "Corpus Version",
+        "type": "string"
+      },
+      "context_manifest": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/ContextManifest"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      }
+    },
+    "required": [
+      "organization_id",
+      "user_id",
+      "conversation_id",
+      "workflow_run_id",
+      "goal"
+    ],
+    "title": "MeetingBriefRequest",
+    "type": "object"
+  },
+  "MeetingBriefResponse": {
+    "$defs": {
+      "AgentHarnessMetadata": {
+        "properties": {
+          "name": {
+            "default": "allcallall_v1",
+            "title": "Name",
+            "type": "string"
+          },
+          "graph_name": {
+            "default": "workflow_dag_with_bounded_loops",
+            "title": "Graph Name",
+            "type": "string"
+          },
+          "runtime": {
+            "default": "python_langgraph",
+            "title": "Runtime",
+            "type": "string"
+          },
+          "prompt_version": {
+            "default": "",
+            "title": "Prompt Version",
+            "type": "string"
+          },
+          "input_modalities": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Input Modalities",
+            "type": "array"
+          }
+        },
+        "title": "AgentHarnessMetadata",
+        "type": "object"
+      },
+      "ApprovalDecision": {
+        "properties": {
+          "tool_call_id": {
+            "title": "Tool Call Id",
+            "type": "string"
+          },
+          "decision": {
+            "enum": [
+              "approve",
+              "reject"
+            ],
+            "title": "Decision",
+            "type": "string"
+          }
+        },
+        "required": [
+          "tool_call_id",
+          "decision"
+        ],
+        "title": "ApprovalDecision",
+        "type": "object"
+      },
+      "Citation": {
+        "properties": {
+          "chunk_id": {
+            "default": "",
+            "title": "Chunk Id",
+            "type": "string"
+          },
+          "source_type": {
+            "title": "Source Type",
+            "type": "string"
+          },
+          "source_id": {
+            "title": "Source Id",
+            "type": "string"
+          },
+          "source_title": {
+            "default": "",
+            "title": "Source Title",
+            "type": "string"
+          },
+          "title": {
+            "default": "",
+            "title": "Title",
+            "type": "string"
+          },
+          "snippet": {
+            "title": "Snippet",
+            "type": "string"
+          },
+          "score": {
+            "default": 0,
+            "title": "Score",
+            "type": "integer"
+          },
+          "retrieval_mode": {
+            "default": "",
+            "title": "Retrieval Mode",
+            "type": "string"
+          },
+          "rerank_score": {
+            "default": 0,
+            "title": "Rerank Score",
+            "type": "number"
+          },
+          "rerank_reason": {
+            "default": "",
+            "title": "Rerank Reason",
+            "type": "string"
+          },
+          "final_rank": {
+            "default": 0,
+            "title": "Final Rank",
+            "type": "integer"
+          },
+          "recording_session_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Recording Session Id"
+          },
+          "recording_file_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Recording File Id"
+          },
+          "transcript_segment_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Transcript Segment Id"
+          },
+          "start_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Start Ms"
+          },
+          "end_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "End Ms"
+          }
+        },
+        "required": [
+          "source_type",
+          "source_id",
+          "snippet"
+        ],
+        "title": "Citation",
+        "type": "object"
+      },
+      "ContextSufficiency": {
+        "properties": {
+          "sufficient": {
+            "default": true,
+            "title": "Sufficient",
+            "type": "boolean"
+          },
+          "confidence": {
+            "default": 1,
+            "title": "Confidence",
+            "type": "number"
+          },
+          "reason": {
+            "default": "",
+            "title": "Reason",
+            "type": "string"
+          },
+          "missing_info": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Missing Info",
+            "type": "array"
+          }
+        },
+        "title": "ContextSufficiency",
+        "type": "object"
+      },
+      "CriticResult": {
+        "properties": {
+          "passed": {
+            "default": true,
+            "title": "Passed",
+            "type": "boolean"
+          },
+          "issues": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Issues",
+            "type": "array"
+          },
+          "citation_coverage": {
+            "default": 0,
+            "title": "Citation Coverage",
+            "type": "number"
+          },
+          "budget_respected": {
+            "default": true,
+            "title": "Budget Respected",
+            "type": "boolean"
+          },
+          "write_proposal_safe": {
+            "default": true,
+            "title": "Write Proposal Safe",
+            "type": "boolean"
+          },
+          "grounding_passed": {
+            "default": true,
+            "title": "Grounding Passed",
+            "type": "boolean"
+          },
+          "context_sufficient": {
+            "default": true,
+            "title": "Context Sufficient",
+            "type": "boolean"
+          }
+        },
+        "title": "CriticResult",
+        "type": "object"
+      },
+      "EvidencePack": {
+        "properties": {
+          "selected_chunk_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Selected Chunk Ids",
+            "type": "array"
+          },
+          "rejected_count": {
+            "default": 0,
+            "title": "Rejected Count",
+            "type": "integer"
+          },
+          "confidence": {
+            "default": 0,
+            "title": "Confidence",
+            "type": "number"
+          },
+          "source_types": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Source Types",
+            "type": "array"
+          },
+          "snippets": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Snippets",
+            "type": "array"
+          },
+          "citations": {
+            "items": {
+              "$ref": "#/$defs/Citation"
+            },
+            "title": "Citations",
+            "type": "array"
+          },
+          "route_intent": {
+            "default": "",
+            "title": "Route Intent",
+            "type": "string"
+          },
+          "coverage": {
+            "default": 0,
+            "title": "Coverage",
+            "type": "number"
+          },
+          "graph_edges": {
+            "items": {
+              "$ref": "#/$defs/KnowledgeGraphEdge"
+            },
+            "title": "Graph Edges",
+            "type": "array"
+          }
+        },
+        "title": "EvidencePack",
+        "type": "object"
+      },
+      "GraphExpansion": {
+        "properties": {
+          "enabled": {
+            "default": false,
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "query_terms": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Query Terms",
+            "type": "array"
+          },
+          "expanded_terms": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Expanded Terms",
+            "type": "array"
+          },
+          "edges": {
+            "items": {
+              "$ref": "#/$defs/KnowledgeGraphEdge"
+            },
+            "title": "Edges",
+            "type": "array"
+          }
+        },
+        "title": "GraphExpansion",
+        "type": "object"
+      },
+      "IntentRoute": {
+        "properties": {
+          "intent": {
+            "default": "chat",
+            "enum": [
+              "chat",
+              "consult",
+              "risk"
+            ],
+            "title": "Intent",
+            "type": "string"
+          },
+          "target_workflow": {
+            "default": "",
+            "title": "Target Workflow",
+            "type": "string"
+          },
+          "confidence": {
+            "default": 0,
+            "title": "Confidence",
+            "type": "number"
+          },
+          "rationale": {
+            "default": "",
+            "title": "Rationale",
+            "type": "string"
+          },
+          "required_source_types": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Required Source Types",
+            "type": "array"
+          },
+          "retrieval_strategy": {
+            "default": "adaptive",
+            "enum": [
+              "none",
+              "single_pass",
+              "adaptive",
+              "graph_augmented",
+              "multi_hop"
+            ],
+            "title": "Retrieval Strategy",
+            "type": "string"
+          }
+        },
+        "title": "IntentRoute",
+        "type": "object"
+      },
+      "KnowledgeGraphEdge": {
+        "properties": {
+          "edge_id": {
+            "title": "Edge Id",
+            "type": "string"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "relation": {
+            "title": "Relation",
+            "type": "string"
+          },
+          "target": {
+            "title": "Target",
+            "type": "string"
+          },
+          "evidence_chunk_id": {
+            "default": "",
+            "title": "Evidence Chunk Id",
+            "type": "string"
+          },
+          "confidence": {
+            "default": 0,
+            "title": "Confidence",
+            "type": "number"
+          }
+        },
+        "required": [
+          "edge_id",
+          "source",
+          "relation",
+          "target"
+        ],
+        "title": "KnowledgeGraphEdge",
+        "type": "object"
+      },
+      "LoopBudget": {
+        "properties": {
+          "max_steps": {
+            "default": 0,
+            "title": "Max Steps",
+            "type": "integer"
+          },
+          "used_steps": {
+            "default": 0,
+            "title": "Used Steps",
+            "type": "integer"
+          },
+          "read_tool_calls": {
+            "default": 0,
+            "title": "Read Tool Calls",
+            "type": "integer"
+          },
+          "write_tool_proposals": {
+            "default": 0,
+            "title": "Write Tool Proposals",
+            "type": "integer"
+          }
+        },
+        "title": "LoopBudget",
+        "type": "object"
+      },
+      "LoopSpec": {
+        "properties": {
+          "role": {
+            "title": "Role",
+            "type": "string"
+          },
+          "objective": {
+            "default": "",
+            "title": "Objective",
+            "type": "string"
+          },
+          "max_steps": {
+            "default": 0,
+            "title": "Max Steps",
+            "type": "integer"
+          },
+          "allowed_tools": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Allowed Tools",
+            "type": "array"
+          },
+          "stop_conditions": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Stop Conditions",
+            "type": "array"
+          }
+        },
+        "required": [
+          "role"
+        ],
+        "title": "LoopSpec",
+        "type": "object"
+      },
+      "LoopStep": {
+        "properties": {
+          "iteration": {
+            "default": 0,
+            "title": "Iteration",
+            "type": "integer"
+          },
+          "role": {
+            "default": "",
+            "title": "Role",
+            "type": "string"
+          },
+          "thought_summary": {
+            "default": "",
+            "title": "Thought Summary",
+            "type": "string"
+          },
+          "selected_skill": {
+            "default": "",
+            "title": "Selected Skill",
+            "type": "string"
+          },
+          "input_schema": {
+            "additionalProperties": true,
+            "title": "Input Schema",
+            "type": "object"
+          },
+          "observation": {
+            "default": "",
+            "title": "Observation",
+            "type": "string"
+          },
+          "citation_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Citation Ids",
+            "type": "array"
+          },
+          "confidence": {
+            "default": 0,
+            "title": "Confidence",
+            "type": "number"
+          },
+          "stop_reason": {
+            "default": "completed",
+            "enum": [
+              "completed",
+              "confidence_reached",
+              "max_iterations",
+              "insufficient_context",
+              "tool_error",
+              "no_tool_needed"
+            ],
+            "title": "Stop Reason",
+            "type": "string"
+          },
+          "budget_used": {
+            "$ref": "#/$defs/LoopBudget"
+          }
+        },
+        "title": "LoopStep",
+        "type": "object"
+      },
+      "LoopTrace": {
+        "properties": {
+          "role": {
+            "title": "Role",
+            "type": "string"
+          },
+          "spec": {
+            "$ref": "#/$defs/LoopSpec"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/$defs/LoopStep"
+            },
+            "title": "Steps",
+            "type": "array"
+          },
+          "stop_reason": {
+            "default": "completed",
+            "enum": [
+              "completed",
+              "confidence_reached",
+              "max_iterations",
+              "insufficient_context",
+              "tool_error",
+              "no_tool_needed"
+            ],
+            "title": "Stop Reason",
+            "type": "string"
+          },
+          "completed": {
+            "default": true,
+            "title": "Completed",
+            "type": "boolean"
+          },
+          "budget": {
+            "$ref": "#/$defs/LoopBudget"
+          },
+          "termination_signal": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/TerminationSignal"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          }
+        },
+        "required": [
+          "role",
+          "spec"
+        ],
+        "title": "LoopTrace",
+        "type": "object"
+      },
+      "MemoryReflection": {
+        "properties": {
+          "conversation_summary": {
+            "default": "",
+            "title": "Conversation Summary",
+            "type": "string"
+          },
+          "key_insights": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Key Insights",
+            "type": "array"
+          },
+          "risk_lessons": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Risk Lessons",
+            "type": "array"
+          },
+          "reinforcement_queries": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Reinforcement Queries",
+            "type": "array"
+          },
+          "memory_write_recommended": {
+            "default": false,
+            "title": "Memory Write Recommended",
+            "type": "boolean"
+          },
+          "reason": {
+            "default": "",
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "title": "MemoryReflection",
+        "type": "object"
+      },
+      "OutputDecision": {
+        "description": "Single source of truth for the two-tier CheckAgent review (Module 3).\n\nAggregates the L1 quality gate (``quality_check``) and L2 safety gate\n(``safety_check``) outcomes into one auditable, serializable object that\nis attached to the :class:`WorkflowResponse` and persisted in checkpoints.\nAll fields are Optional-with-default so old checkpoints deserialize cleanly.",
+        "properties": {
+          "final_verdict": {
+            "default": "accept",
+            "enum": [
+              "accept",
+              "reject",
+              "escalate"
+            ],
+            "title": "Final Verdict",
+            "type": "string"
+          },
+          "l1_decision": {
+            "default": "",
+            "title": "L1 Decision",
+            "type": "string"
+          },
+          "l2_decision": {
+            "default": "",
+            "title": "L2 Decision",
+            "type": "string"
+          },
+          "revision_count": {
+            "default": 0,
+            "title": "Revision Count",
+            "type": "integer"
+          },
+          "quality_trend": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Quality Trend",
+            "type": "array"
+          },
+          "confidence_trajectory": {
+            "items": {
+              "type": "number"
+            },
+            "title": "Confidence Trajectory",
+            "type": "array"
+          },
+          "check_log": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Check Log",
+            "type": "array"
+          },
+          "total_review_cycles": {
+            "default": 1,
+            "title": "Total Review Cycles",
+            "type": "integer"
+          },
+          "rationale": {
+            "default": "",
+            "title": "Rationale",
+            "type": "string"
+          }
+        },
+        "title": "OutputDecision",
+        "type": "object"
+      },
+      "PendingApproval": {
+        "properties": {
+          "type": {
+            "const": "tool_approval",
+            "default": "tool_approval",
+            "title": "Type",
+            "type": "string"
+          },
+          "approval_request_id": {
+            "title": "Approval Request Id",
+            "type": "string"
+          },
+          "tools": {
+            "items": {
+              "$ref": "#/$defs/PendingApprovalTool"
+            },
+            "title": "Tools",
+            "type": "array"
+          }
+        },
+        "required": [
+          "approval_request_id"
+        ],
+        "title": "PendingApproval",
+        "type": "object"
+      },
+      "PendingApprovalTool": {
+        "properties": {
+          "tool_call_id": {
+            "title": "Tool Call Id",
+            "type": "string"
+          },
+          "tool_name": {
+            "title": "Tool Name",
+            "type": "string"
+          },
+          "arguments": {
+            "additionalProperties": true,
+            "title": "Arguments",
+            "type": "object"
+          },
+          "arguments_sha256": {
+            "title": "Arguments Sha256",
+            "type": "string"
+          },
+          "reason": {
+            "default": "",
+            "title": "Reason",
+            "type": "string"
+          },
+          "mcp_installation_id": {
+            "default": 0,
+            "title": "Mcp Installation Id",
+            "type": "integer"
+          },
+          "mcp_revision_id": {
+            "default": 0,
+            "title": "Mcp Revision Id",
+            "type": "integer"
+          },
+          "mcp_tool_id": {
+            "default": 0,
+            "title": "Mcp Tool Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "tool_call_id",
+          "tool_name",
+          "arguments_sha256"
+        ],
+        "title": "PendingApprovalTool",
+        "type": "object"
+      },
+      "RetrievalAttempt": {
+        "properties": {
+          "step": {
+            "title": "Step",
+            "type": "integer"
+          },
+          "query": {
+            "title": "Query",
+            "type": "string"
+          },
+          "tool_name": {
+            "title": "Tool Name",
+            "type": "string"
+          },
+          "source_scope": {
+            "default": "all",
+            "title": "Source Scope",
+            "type": "string"
+          },
+          "hit_count": {
+            "default": 0,
+            "title": "Hit Count",
+            "type": "integer"
+          },
+          "source_types": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Source Types",
+            "type": "array"
+          },
+          "selected_chunk_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Selected Chunk Ids",
+            "type": "array"
+          },
+          "observation": {
+            "default": "",
+            "title": "Observation",
+            "type": "string"
+          },
+          "refined": {
+            "default": false,
+            "title": "Refined",
+            "type": "boolean"
+          },
+          "confidence": {
+            "default": 0,
+            "title": "Confidence",
+            "type": "number"
+          },
+          "strategy": {
+            "default": "",
+            "title": "Strategy",
+            "type": "string"
+          },
+          "expanded_terms": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Expanded Terms",
+            "type": "array"
+          },
+          "graph_edge_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Graph Edge Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "step",
+          "query",
+          "tool_name"
+        ],
+        "title": "RetrievalAttempt",
+        "type": "object"
+      },
+      "RetrievalPlan": {
+        "properties": {
+          "enabled": {
+            "default": false,
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "max_steps": {
+            "default": 3,
+            "title": "Max Steps",
+            "type": "integer"
+          },
+          "min_confidence": {
+            "default": 0.6,
+            "title": "Min Confidence",
+            "type": "number"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/$defs/RetrievalPlanStep"
+            },
+            "title": "Steps",
+            "type": "array"
+          },
+          "intent_route": {
+            "$ref": "#/$defs/IntentRoute"
+          },
+          "graph_expansion": {
+            "$ref": "#/$defs/GraphExpansion"
+          }
+        },
+        "title": "RetrievalPlan",
+        "type": "object"
+      },
+      "RetrievalPlanStep": {
+        "properties": {
+          "step": {
+            "title": "Step",
+            "type": "integer"
+          },
+          "query": {
+            "title": "Query",
+            "type": "string"
+          },
+          "source_scope": {
+            "default": "all",
+            "title": "Source Scope",
+            "type": "string"
+          },
+          "tool_name": {
+            "default": "query_context_chunks",
+            "title": "Tool Name",
+            "type": "string"
+          },
+          "rationale": {
+            "default": "",
+            "title": "Rationale",
+            "type": "string"
+          },
+          "strategy": {
+            "default": "adaptive",
+            "title": "Strategy",
+            "type": "string"
+          },
+          "expanded_terms": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Expanded Terms",
+            "type": "array"
+          }
+        },
+        "required": [
+          "step",
+          "query"
+        ],
+        "title": "RetrievalPlanStep",
+        "type": "object"
+      },
+      "RiskAssessment": {
+        "properties": {
+          "severity": {
+            "default": "none",
+            "enum": [
+              "none",
+              "low",
+              "medium",
+              "high"
+            ],
+            "title": "Severity",
+            "type": "string"
+          },
+          "categories": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Categories",
+            "type": "array"
+          },
+          "flags": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Flags",
+            "type": "array"
+          },
+          "requires_human_review": {
+            "default": false,
+            "title": "Requires Human Review",
+            "type": "boolean"
+          },
+          "guardrails": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Guardrails",
+            "type": "array"
+          }
+        },
+        "title": "RiskAssessment",
+        "type": "object"
+      },
+      "RoleResult": {
+        "properties": {
+          "role": {
+            "title": "Role",
+            "type": "string"
+          },
+          "summary": {
+            "default": "",
+            "title": "Summary",
+            "type": "string"
+          },
+          "action_items": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Action Items",
+            "type": "array"
+          },
+          "next_step": {
+            "default": "",
+            "title": "Next Step",
+            "type": "string"
+          },
+          "risk_flags": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Risk Flags",
+            "type": "array"
+          },
+          "citations": {
+            "items": {
+              "$ref": "#/$defs/Citation"
+            },
+            "title": "Citations",
+            "type": "array"
+          },
+          "snippets": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Snippets",
+            "type": "array"
+          },
+          "react_trace": {
+            "items": {
+              "$ref": "#/$defs/TraceEvent"
+            },
+            "title": "React Trace",
+            "type": "array"
+          },
+          "termination_signal": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/TerminationSignal"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          }
+        },
+        "required": [
+          "role"
+        ],
+        "title": "RoleResult",
+        "type": "object"
+      },
+      "RouteDecision": {
+        "properties": {
+          "route": {
+            "default": "CHAT",
+            "enum": [
+              "CHAT",
+              "CONSULT",
+              "RISK",
+              "FOLLOW_UP",
+              "MEETING_RECAP"
+            ],
+            "title": "Route",
+            "type": "string"
+          },
+          "intent": {
+            "default": "",
+            "title": "Intent",
+            "type": "string"
+          },
+          "target_workflow": {
+            "default": "",
+            "title": "Target Workflow",
+            "type": "string"
+          },
+          "confidence": {
+            "default": 0,
+            "title": "Confidence",
+            "type": "number"
+          },
+          "rationale": {
+            "default": "",
+            "title": "Rationale",
+            "type": "string"
+          },
+          "retrieval_strategy": {
+            "default": "",
+            "title": "Retrieval Strategy",
+            "type": "string"
+          }
+        },
+        "title": "RouteDecision",
+        "type": "object"
+      },
+      "TerminationSignal": {
+        "description": "Carries the reason, trigger, and metrics of a ReAct loop termination.\n\nAttached to every :class:`RoleResult` so downstream projection\n(``LoopTrace``) and eval can reason about *why* the loop stopped and how\nmany iterations were saved versus the configured ``max_iterations``.",
+        "properties": {
+          "triggered": {
+            "default": false,
+            "title": "Triggered",
+            "type": "boolean"
+          },
+          "trigger": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/TerminationTrigger"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "reason": {
+            "default": "",
+            "title": "Reason",
+            "type": "string"
+          },
+          "goal_score": {
+            "default": 0.0,
+            "title": "Goal Score",
+            "type": "number"
+          },
+          "confidence_at_exit": {
+            "default": 0.0,
+            "title": "Confidence At Exit",
+            "type": "number"
+          },
+          "confidence_history": {
+            "items": {
+              "type": "number"
+            },
+            "title": "Confidence History",
+            "type": "array"
+          },
+          "iterations_used": {
+            "default": 0,
+            "title": "Iterations Used",
+            "type": "integer"
+          },
+          "iterations_saved": {
+            "default": 0,
+            "title": "Iterations Saved",
+            "type": "integer"
+          },
+          "citations_found": {
+            "default": 0,
+            "title": "Citations Found",
+            "type": "integer"
+          }
+        },
+        "title": "TerminationSignal",
+        "type": "object"
+      },
+      "TerminationTrigger": {
+        "description": "Deterministic reason a bounded ReAct loop stopped (Module 1).\n\n``MAX_ITERATIONS`` is the hard backstop that always fires when no earlier\nsignal triggers; the others are opt-in early-exit signals gated behind\n``enable_early_termination`` so default behavior is unchanged.",
+        "enum": [
+          "goal_achieved",
+          "confidence_plateau",
+          "checkagent_early_stop",
+          "max_iterations",
+          "citation_satisfied",
+          "tool_error"
+        ],
+        "title": "TerminationTrigger",
+        "type": "string"
+      },
+      "ToolProposal": {
+        "properties": {
+          "tool_call_id": {
+            "default": "",
+            "title": "Tool Call Id",
+            "type": "string"
+          },
+          "tool_name": {
+            "title": "Tool Name",
+            "type": "string"
+          },
+          "arguments": {
+            "additionalProperties": true,
+            "title": "Arguments",
+            "type": "object"
+          },
+          "reason": {
+            "default": "",
+            "title": "Reason",
+            "type": "string"
+          },
+          "idempotency_key": {
+            "default": "",
+            "title": "Idempotency Key",
+            "type": "string"
+          },
+          "approval_required": {
+            "default": true,
+            "title": "Approval Required",
+            "type": "boolean"
+          },
+          "execution_mode": {
+            "default": "async_after_approval",
+            "enum": [
+              "proposal_only",
+              "async_after_approval"
+            ],
+            "title": "Execution Mode",
+            "type": "string"
+          },
+          "queue_name": {
+            "default": "agent_writebacks",
+            "title": "Queue Name",
+            "type": "string"
+          },
+          "priority": {
+            "default": "normal",
+            "enum": [
+              "low",
+              "normal",
+              "high"
+            ],
+            "title": "Priority",
+            "type": "string"
+          },
+          "max_attempts": {
+            "default": 3,
+            "title": "Max Attempts",
+            "type": "integer"
+          },
+          "rate_limit_key": {
+            "default": "",
+            "title": "Rate Limit Key",
+            "type": "string"
+          },
+          "dead_letter_queue": {
+            "default": "agent_writebacks_dead_letter",
+            "title": "Dead Letter Queue",
+            "type": "string"
+          },
+          "mcp_installation_id": {
+            "default": 0,
+            "title": "Mcp Installation Id",
+            "type": "integer"
+          },
+          "mcp_revision_id": {
+            "default": 0,
+            "title": "Mcp Revision Id",
+            "type": "integer"
+          },
+          "mcp_tool_id": {
+            "default": 0,
+            "title": "Mcp Tool Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "tool_name"
+        ],
+        "title": "ToolProposal",
+        "type": "object"
+      },
+      "TraceEvent": {
+        "properties": {
+          "event": {
+            "title": "Event",
+            "type": "string"
+          },
+          "node": {
+            "title": "Node",
+            "type": "string"
+          },
+          "role": {
+            "default": "",
+            "title": "Role",
+            "type": "string"
+          },
+          "status": {
+            "default": "completed",
+            "title": "Status",
+            "type": "string"
+          },
+          "iteration": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Iteration"
+          },
+          "thought": {
+            "default": "",
+            "title": "Thought",
+            "type": "string"
+          },
+          "tool_name": {
+            "default": "",
+            "title": "Tool Name",
+            "type": "string"
+          },
+          "tool_input": {
+            "additionalProperties": true,
+            "title": "Tool Input",
+            "type": "object"
+          },
+          "observation": {
+            "default": "",
+            "title": "Observation",
+            "type": "string"
+          },
+          "metadata": {
+            "additionalProperties": true,
+            "title": "Metadata",
+            "type": "object"
+          }
+        },
+        "required": [
+          "event",
+          "node"
+        ],
+        "title": "TraceEvent",
+        "type": "object"
+      }
+    },
+    "additionalProperties": false,
+    "properties": {
+      "status": {
+        "default": "requires_action",
+        "enum": [
+          "ready",
+          "requires_action",
+          "failed"
+        ],
+        "title": "Status",
+        "type": "string"
+      },
+      "runtime": {
+        "default": "python_langgraph",
+        "title": "Runtime",
+        "type": "string"
+      },
+      "provider": {
+        "default": "rules",
+        "title": "Provider",
+        "type": "string"
+      },
+      "execution_id": {
+        "default": "",
+        "title": "Execution Id",
+        "type": "string"
+      },
+      "checkpoint_id": {
+        "default": "",
+        "title": "Checkpoint Id",
+        "type": "string"
+      },
+      "checkpoint_version": {
+        "default": 0,
+        "title": "Checkpoint Version",
+        "type": "integer"
+      },
+      "summary": {
+        "default": "",
+        "title": "Summary",
+        "type": "string"
+      },
+      "action_items": {
+        "items": {
+          "type": "string"
+        },
+        "title": "Action Items",
+        "type": "array"
+      },
+      "next_step": {
+        "default": "",
+        "title": "Next Step",
+        "type": "string"
+      },
+      "risk_flags": {
+        "items": {
+          "type": "string"
+        },
+        "title": "Risk Flags",
+        "type": "array"
+      },
+      "citations": {
+        "items": {
+          "$ref": "#/$defs/Citation"
+        },
+        "title": "Citations",
+        "type": "array"
+      },
+      "role_results": {
+        "items": {
+          "$ref": "#/$defs/RoleResult"
+        },
+        "title": "Role Results",
+        "type": "array"
+      },
+      "trace_events": {
+        "items": {
+          "$ref": "#/$defs/TraceEvent"
+        },
+        "title": "Trace Events",
+        "type": "array"
+      },
+      "proposed_tool_calls": {
+        "items": {
+          "$ref": "#/$defs/ToolProposal"
+        },
+        "title": "Proposed Tool Calls",
+        "type": "array"
+      },
+      "pending_approval": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/PendingApproval"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "approval_decisions": {
+        "items": {
+          "$ref": "#/$defs/ApprovalDecision"
+        },
+        "title": "Approval Decisions",
+        "type": "array"
+      },
+      "prompt_version": {
+        "default": "",
+        "title": "Prompt Version",
+        "type": "string"
+      },
+      "grounding_check_result": {
+        "additionalProperties": true,
+        "title": "Grounding Check Result",
+        "type": "object"
+      },
+      "retrieval_plan": {
+        "$ref": "#/$defs/RetrievalPlan"
+      },
+      "retrieval_attempts": {
+        "items": {
+          "$ref": "#/$defs/RetrievalAttempt"
+        },
+        "title": "Retrieval Attempts",
+        "type": "array"
+      },
+      "evidence_pack": {
+        "$ref": "#/$defs/EvidencePack"
+      },
+      "context_sufficiency": {
+        "$ref": "#/$defs/ContextSufficiency"
+      },
+      "intent_route": {
+        "$ref": "#/$defs/IntentRoute"
+      },
+      "route_decision": {
+        "$ref": "#/$defs/RouteDecision"
+      },
+      "critic_result": {
+        "$ref": "#/$defs/CriticResult"
+      },
+      "harness": {
+        "$ref": "#/$defs/AgentHarnessMetadata"
+      },
+      "loop_traces": {
+        "items": {
+          "$ref": "#/$defs/LoopTrace"
+        },
+        "title": "Loop Traces",
+        "type": "array"
+      },
+      "stop_reason": {
+        "default": "completed",
+        "title": "Stop Reason",
+        "type": "string"
+      },
+      "budget": {
+        "$ref": "#/$defs/LoopBudget"
+      },
+      "graph_expansion": {
+        "$ref": "#/$defs/GraphExpansion"
+      },
+      "memory_reflection": {
+        "$ref": "#/$defs/MemoryReflection"
+      },
+      "risk_assessment": {
+        "$ref": "#/$defs/RiskAssessment"
+      },
+      "output_decision": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/OutputDecision"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "termination_signals": {
+        "items": {
+          "$ref": "#/$defs/TerminationSignal"
+        },
+        "title": "Termination Signals",
+        "type": "array"
+      },
+      "error": {
+        "default": "",
+        "title": "Error",
+        "type": "string"
+      }
+    },
+    "title": "MeetingBriefResponse",
+    "type": "object"
+  },
+  "TraceEvent": {
+    "properties": {
+      "event": {
+        "title": "Event",
+        "type": "string"
+      },
+      "node": {
+        "title": "Node",
+        "type": "string"
+      },
+      "role": {
+        "default": "",
+        "title": "Role",
+        "type": "string"
+      },
+      "status": {
+        "default": "completed",
+        "title": "Status",
+        "type": "string"
+      },
+      "iteration": {
+        "anyOf": [
+          {
+            "type": "integer"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Iteration"
+      },
+      "thought": {
+        "default": "",
+        "title": "Thought",
+        "type": "string"
+      },
+      "tool_name": {
+        "default": "",
+        "title": "Tool Name",
+        "type": "string"
+      },
+      "tool_input": {
+        "additionalProperties": true,
+        "title": "Tool Input",
+        "type": "object"
+      },
+      "observation": {
+        "default": "",
+        "title": "Observation",
+        "type": "string"
+      },
+      "metadata": {
+        "additionalProperties": true,
+        "title": "Metadata",
+        "type": "object"
+      }
+    },
+    "required": [
+      "event",
+      "node"
+    ],
+    "title": "TraceEvent",
+    "type": "object"
+  },
+  "Citation": {
+    "properties": {
+      "chunk_id": {
+        "default": "",
+        "title": "Chunk Id",
+        "type": "string"
+      },
+      "source_type": {
+        "title": "Source Type",
+        "type": "string"
+      },
+      "source_id": {
+        "title": "Source Id",
+        "type": "string"
+      },
+      "source_title": {
+        "default": "",
+        "title": "Source Title",
+        "type": "string"
+      },
+      "title": {
+        "default": "",
+        "title": "Title",
+        "type": "string"
+      },
+      "snippet": {
+        "title": "Snippet",
+        "type": "string"
+      },
+      "score": {
+        "default": 0,
+        "title": "Score",
+        "type": "integer"
+      },
+      "retrieval_mode": {
+        "default": "",
+        "title": "Retrieval Mode",
+        "type": "string"
+      },
+      "rerank_score": {
+        "default": 0,
+        "title": "Rerank Score",
+        "type": "number"
+      },
+      "rerank_reason": {
+        "default": "",
+        "title": "Rerank Reason",
+        "type": "string"
+      },
+      "final_rank": {
+        "default": 0,
+        "title": "Final Rank",
+        "type": "integer"
+      },
+      "recording_session_id": {
+        "anyOf": [
+          {
+            "type": "integer"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Recording Session Id"
+      },
+      "recording_file_id": {
+        "anyOf": [
+          {
+            "type": "integer"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Recording File Id"
+      },
+      "transcript_segment_id": {
+        "anyOf": [
+          {
+            "type": "integer"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Transcript Segment Id"
+      },
+      "start_ms": {
+        "anyOf": [
+          {
+            "type": "integer"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Start Ms"
+      },
+      "end_ms": {
+        "anyOf": [
+          {
+            "type": "integer"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "End Ms"
+      }
+    },
+    "required": [
+      "source_type",
+      "source_id",
+      "snippet"
+    ],
+    "title": "Citation",
+    "type": "object"
+  },
+  "ToolProposal": {
+    "properties": {
+      "tool_call_id": {
+        "default": "",
+        "title": "Tool Call Id",
+        "type": "string"
+      },
+      "tool_name": {
+        "title": "Tool Name",
+        "type": "string"
+      },
+      "arguments": {
+        "additionalProperties": true,
+        "title": "Arguments",
+        "type": "object"
+      },
+      "reason": {
+        "default": "",
+        "title": "Reason",
+        "type": "string"
+      },
+      "idempotency_key": {
+        "default": "",
+        "title": "Idempotency Key",
+        "type": "string"
+      },
+      "approval_required": {
+        "default": true,
+        "title": "Approval Required",
+        "type": "boolean"
+      },
+      "execution_mode": {
+        "default": "async_after_approval",
+        "enum": [
+          "proposal_only",
+          "async_after_approval"
+        ],
+        "title": "Execution Mode",
+        "type": "string"
+      },
+      "queue_name": {
+        "default": "agent_writebacks",
+        "title": "Queue Name",
+        "type": "string"
+      },
+      "priority": {
+        "default": "normal",
+        "enum": [
+          "low",
+          "normal",
+          "high"
+        ],
+        "title": "Priority",
+        "type": "string"
+      },
+      "max_attempts": {
+        "default": 3,
+        "title": "Max Attempts",
+        "type": "integer"
+      },
+      "rate_limit_key": {
+        "default": "",
+        "title": "Rate Limit Key",
+        "type": "string"
+      },
+      "dead_letter_queue": {
+        "default": "agent_writebacks_dead_letter",
+        "title": "Dead Letter Queue",
+        "type": "string"
+      },
+      "mcp_installation_id": {
+        "default": 0,
+        "title": "Mcp Installation Id",
+        "type": "integer"
+      },
+      "mcp_revision_id": {
+        "default": 0,
+        "title": "Mcp Revision Id",
+        "type": "integer"
+      },
+      "mcp_tool_id": {
+        "default": 0,
+        "title": "Mcp Tool Id",
+        "type": "integer"
+      }
+    },
+    "required": [
+      "tool_name"
+    ],
+    "title": "ToolProposal",
+    "type": "object"
+  },
+  "EvidencePack": {
+    "$defs": {
+      "Citation": {
+        "properties": {
+          "chunk_id": {
+            "default": "",
+            "title": "Chunk Id",
+            "type": "string"
+          },
+          "source_type": {
+            "title": "Source Type",
+            "type": "string"
+          },
+          "source_id": {
+            "title": "Source Id",
+            "type": "string"
+          },
+          "source_title": {
+            "default": "",
+            "title": "Source Title",
+            "type": "string"
+          },
+          "title": {
+            "default": "",
+            "title": "Title",
+            "type": "string"
+          },
+          "snippet": {
+            "title": "Snippet",
+            "type": "string"
+          },
+          "score": {
+            "default": 0,
+            "title": "Score",
+            "type": "integer"
+          },
+          "retrieval_mode": {
+            "default": "",
+            "title": "Retrieval Mode",
+            "type": "string"
+          },
+          "rerank_score": {
+            "default": 0,
+            "title": "Rerank Score",
+            "type": "number"
+          },
+          "rerank_reason": {
+            "default": "",
+            "title": "Rerank Reason",
+            "type": "string"
+          },
+          "final_rank": {
+            "default": 0,
+            "title": "Final Rank",
+            "type": "integer"
+          },
+          "recording_session_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Recording Session Id"
+          },
+          "recording_file_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Recording File Id"
+          },
+          "transcript_segment_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Transcript Segment Id"
+          },
+          "start_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Start Ms"
+          },
+          "end_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "End Ms"
+          }
+        },
+        "required": [
+          "source_type",
+          "source_id",
+          "snippet"
+        ],
+        "title": "Citation",
+        "type": "object"
+      },
+      "KnowledgeGraphEdge": {
+        "properties": {
+          "edge_id": {
+            "title": "Edge Id",
+            "type": "string"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "relation": {
+            "title": "Relation",
+            "type": "string"
+          },
+          "target": {
+            "title": "Target",
+            "type": "string"
+          },
+          "evidence_chunk_id": {
+            "default": "",
+            "title": "Evidence Chunk Id",
+            "type": "string"
+          },
+          "confidence": {
+            "default": 0,
+            "title": "Confidence",
+            "type": "number"
+          }
+        },
+        "required": [
+          "edge_id",
+          "source",
+          "relation",
+          "target"
+        ],
+        "title": "KnowledgeGraphEdge",
+        "type": "object"
+      }
+    },
+    "properties": {
+      "selected_chunk_ids": {
+        "items": {
+          "type": "string"
+        },
+        "title": "Selected Chunk Ids",
+        "type": "array"
+      },
+      "rejected_count": {
+        "default": 0,
+        "title": "Rejected Count",
+        "type": "integer"
+      },
+      "confidence": {
+        "default": 0,
+        "title": "Confidence",
+        "type": "number"
+      },
+      "source_types": {
+        "items": {
+          "type": "string"
+        },
+        "title": "Source Types",
+        "type": "array"
+      },
+      "snippets": {
+        "items": {
+          "type": "string"
+        },
+        "title": "Snippets",
+        "type": "array"
+      },
+      "citations": {
+        "items": {
+          "$ref": "#/$defs/Citation"
+        },
+        "title": "Citations",
+        "type": "array"
+      },
+      "route_intent": {
+        "default": "",
+        "title": "Route Intent",
+        "type": "string"
+      },
+      "coverage": {
+        "default": 0,
+        "title": "Coverage",
+        "type": "number"
+      },
+      "graph_edges": {
+        "items": {
+          "$ref": "#/$defs/KnowledgeGraphEdge"
+        },
+        "title": "Graph Edges",
+        "type": "array"
+      }
+    },
+    "title": "EvidencePack",
+    "type": "object"
+  },
+  "ContextSufficiency": {
+    "properties": {
+      "sufficient": {
+        "default": true,
+        "title": "Sufficient",
+        "type": "boolean"
+      },
+      "confidence": {
+        "default": 1,
+        "title": "Confidence",
+        "type": "number"
+      },
+      "reason": {
+        "default": "",
+        "title": "Reason",
+        "type": "string"
+      },
+      "missing_info": {
+        "items": {
+          "type": "string"
+        },
+        "title": "Missing Info",
+        "type": "array"
+      }
+    },
+    "title": "ContextSufficiency",
+    "type": "object"
+  },
+  "IntentRoute": {
+    "properties": {
+      "intent": {
+        "default": "chat",
+        "enum": [
+          "chat",
+          "consult",
+          "risk"
+        ],
+        "title": "Intent",
+        "type": "string"
+      },
+      "target_workflow": {
+        "default": "",
+        "title": "Target Workflow",
+        "type": "string"
+      },
+      "confidence": {
+        "default": 0,
+        "title": "Confidence",
+        "type": "number"
+      },
+      "rationale": {
+        "default": "",
+        "title": "Rationale",
+        "type": "string"
+      },
+      "required_source_types": {
+        "items": {
+          "type": "string"
+        },
+        "title": "Required Source Types",
+        "type": "array"
+      },
+      "retrieval_strategy": {
+        "default": "adaptive",
+        "enum": [
+          "none",
+          "single_pass",
+          "adaptive",
+          "graph_augmented",
+          "multi_hop"
+        ],
+        "title": "Retrieval Strategy",
+        "type": "string"
+      }
+    },
+    "title": "IntentRoute",
+    "type": "object"
+  },
+  "RouteDecision": {
+    "properties": {
+      "route": {
+        "default": "CHAT",
+        "enum": [
+          "CHAT",
+          "CONSULT",
+          "RISK",
+          "FOLLOW_UP",
+          "MEETING_RECAP"
+        ],
+        "title": "Route",
+        "type": "string"
+      },
+      "intent": {
+        "default": "",
+        "title": "Intent",
+        "type": "string"
+      },
+      "target_workflow": {
+        "default": "",
+        "title": "Target Workflow",
+        "type": "string"
+      },
+      "confidence": {
+        "default": 0,
+        "title": "Confidence",
+        "type": "number"
+      },
+      "rationale": {
+        "default": "",
+        "title": "Rationale",
+        "type": "string"
+      },
+      "retrieval_strategy": {
+        "default": "",
+        "title": "Retrieval Strategy",
+        "type": "string"
+      }
+    },
+    "title": "RouteDecision",
+    "type": "object"
+  },
+  "CriticResult": {
+    "properties": {
+      "passed": {
+        "default": true,
+        "title": "Passed",
+        "type": "boolean"
+      },
+      "issues": {
+        "items": {
+          "type": "string"
+        },
+        "title": "Issues",
+        "type": "array"
+      },
+      "citation_coverage": {
+        "default": 0,
+        "title": "Citation Coverage",
+        "type": "number"
+      },
+      "budget_respected": {
+        "default": true,
+        "title": "Budget Respected",
+        "type": "boolean"
+      },
+      "write_proposal_safe": {
+        "default": true,
+        "title": "Write Proposal Safe",
+        "type": "boolean"
+      },
+      "grounding_passed": {
+        "default": true,
+        "title": "Grounding Passed",
+        "type": "boolean"
+      },
+      "context_sufficient": {
+        "default": true,
+        "title": "Context Sufficient",
+        "type": "boolean"
+      }
+    },
+    "title": "CriticResult",
+    "type": "object"
+  },
+  "AgentHarnessMetadata": {
+    "properties": {
+      "name": {
+        "default": "allcallall_v1",
+        "title": "Name",
+        "type": "string"
+      },
+      "graph_name": {
+        "default": "workflow_dag_with_bounded_loops",
+        "title": "Graph Name",
+        "type": "string"
+      },
+      "runtime": {
+        "default": "python_langgraph",
+        "title": "Runtime",
+        "type": "string"
+      },
+      "prompt_version": {
+        "default": "",
+        "title": "Prompt Version",
+        "type": "string"
+      },
+      "input_modalities": {
+        "items": {
+          "type": "string"
+        },
+        "title": "Input Modalities",
+        "type": "array"
+      }
+    },
+    "title": "AgentHarnessMetadata",
+    "type": "object"
+  },
+  "LoopBudget": {
+    "properties": {
+      "max_steps": {
+        "default": 0,
+        "title": "Max Steps",
+        "type": "integer"
+      },
+      "used_steps": {
+        "default": 0,
+        "title": "Used Steps",
+        "type": "integer"
+      },
+      "read_tool_calls": {
+        "default": 0,
+        "title": "Read Tool Calls",
+        "type": "integer"
+      },
+      "write_tool_proposals": {
+        "default": 0,
+        "title": "Write Tool Proposals",
+        "type": "integer"
+      }
+    },
+    "title": "LoopBudget",
+    "type": "object"
+  },
+  "LoopSpec": {
+    "properties": {
+      "role": {
+        "title": "Role",
+        "type": "string"
+      },
+      "objective": {
+        "default": "",
+        "title": "Objective",
+        "type": "string"
+      },
+      "max_steps": {
+        "default": 0,
+        "title": "Max Steps",
+        "type": "integer"
+      },
+      "allowed_tools": {
+        "items": {
+          "type": "string"
+        },
+        "title": "Allowed Tools",
+        "type": "array"
+      },
+      "stop_conditions": {
+        "items": {
+          "type": "string"
+        },
+        "title": "Stop Conditions",
+        "type": "array"
+      }
+    },
+    "required": [
+      "role"
+    ],
+    "title": "LoopSpec",
+    "type": "object"
+  },
+  "LoopStep": {
+    "$defs": {
+      "LoopBudget": {
+        "properties": {
+          "max_steps": {
+            "default": 0,
+            "title": "Max Steps",
+            "type": "integer"
+          },
+          "used_steps": {
+            "default": 0,
+            "title": "Used Steps",
+            "type": "integer"
+          },
+          "read_tool_calls": {
+            "default": 0,
+            "title": "Read Tool Calls",
+            "type": "integer"
+          },
+          "write_tool_proposals": {
+            "default": 0,
+            "title": "Write Tool Proposals",
+            "type": "integer"
+          }
+        },
+        "title": "LoopBudget",
+        "type": "object"
+      }
+    },
+    "properties": {
+      "iteration": {
+        "default": 0,
+        "title": "Iteration",
+        "type": "integer"
+      },
+      "role": {
+        "default": "",
+        "title": "Role",
+        "type": "string"
+      },
+      "thought_summary": {
+        "default": "",
+        "title": "Thought Summary",
+        "type": "string"
+      },
+      "selected_skill": {
+        "default": "",
+        "title": "Selected Skill",
+        "type": "string"
+      },
+      "input_schema": {
+        "additionalProperties": true,
+        "title": "Input Schema",
+        "type": "object"
+      },
+      "observation": {
+        "default": "",
+        "title": "Observation",
+        "type": "string"
+      },
+      "citation_ids": {
+        "items": {
+          "type": "string"
+        },
+        "title": "Citation Ids",
+        "type": "array"
+      },
+      "confidence": {
+        "default": 0,
+        "title": "Confidence",
+        "type": "number"
+      },
+      "stop_reason": {
+        "default": "completed",
+        "enum": [
+          "completed",
+          "confidence_reached",
+          "max_iterations",
+          "insufficient_context",
+          "tool_error",
+          "no_tool_needed"
+        ],
+        "title": "Stop Reason",
+        "type": "string"
+      },
+      "budget_used": {
+        "$ref": "#/$defs/LoopBudget"
+      }
+    },
+    "title": "LoopStep",
+    "type": "object"
+  },
+  "LoopTrace": {
+    "$defs": {
+      "LoopBudget": {
+        "properties": {
+          "max_steps": {
+            "default": 0,
+            "title": "Max Steps",
+            "type": "integer"
+          },
+          "used_steps": {
+            "default": 0,
+            "title": "Used Steps",
+            "type": "integer"
+          },
+          "read_tool_calls": {
+            "default": 0,
+            "title": "Read Tool Calls",
+            "type": "integer"
+          },
+          "write_tool_proposals": {
+            "default": 0,
+            "title": "Write Tool Proposals",
+            "type": "integer"
+          }
+        },
+        "title": "LoopBudget",
+        "type": "object"
+      },
+      "LoopSpec": {
+        "properties": {
+          "role": {
+            "title": "Role",
+            "type": "string"
+          },
+          "objective": {
+            "default": "",
+            "title": "Objective",
+            "type": "string"
+          },
+          "max_steps": {
+            "default": 0,
+            "title": "Max Steps",
+            "type": "integer"
+          },
+          "allowed_tools": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Allowed Tools",
+            "type": "array"
+          },
+          "stop_conditions": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Stop Conditions",
+            "type": "array"
+          }
+        },
+        "required": [
+          "role"
+        ],
+        "title": "LoopSpec",
+        "type": "object"
+      },
+      "LoopStep": {
+        "properties": {
+          "iteration": {
+            "default": 0,
+            "title": "Iteration",
+            "type": "integer"
+          },
+          "role": {
+            "default": "",
+            "title": "Role",
+            "type": "string"
+          },
+          "thought_summary": {
+            "default": "",
+            "title": "Thought Summary",
+            "type": "string"
+          },
+          "selected_skill": {
+            "default": "",
+            "title": "Selected Skill",
+            "type": "string"
+          },
+          "input_schema": {
+            "additionalProperties": true,
+            "title": "Input Schema",
+            "type": "object"
+          },
+          "observation": {
+            "default": "",
+            "title": "Observation",
+            "type": "string"
+          },
+          "citation_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Citation Ids",
+            "type": "array"
+          },
+          "confidence": {
+            "default": 0,
+            "title": "Confidence",
+            "type": "number"
+          },
+          "stop_reason": {
+            "default": "completed",
+            "enum": [
+              "completed",
+              "confidence_reached",
+              "max_iterations",
+              "insufficient_context",
+              "tool_error",
+              "no_tool_needed"
+            ],
+            "title": "Stop Reason",
+            "type": "string"
+          },
+          "budget_used": {
+            "$ref": "#/$defs/LoopBudget"
+          }
+        },
+        "title": "LoopStep",
+        "type": "object"
+      },
+      "TerminationSignal": {
+        "description": "Carries the reason, trigger, and metrics of a ReAct loop termination.\n\nAttached to every :class:`RoleResult` so downstream projection\n(``LoopTrace``) and eval can reason about *why* the loop stopped and how\nmany iterations were saved versus the configured ``max_iterations``.",
+        "properties": {
+          "triggered": {
+            "default": false,
+            "title": "Triggered",
+            "type": "boolean"
+          },
+          "trigger": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/TerminationTrigger"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "reason": {
+            "default": "",
+            "title": "Reason",
+            "type": "string"
+          },
+          "goal_score": {
+            "default": 0.0,
+            "title": "Goal Score",
+            "type": "number"
+          },
+          "confidence_at_exit": {
+            "default": 0.0,
+            "title": "Confidence At Exit",
+            "type": "number"
+          },
+          "confidence_history": {
+            "items": {
+              "type": "number"
+            },
+            "title": "Confidence History",
+            "type": "array"
+          },
+          "iterations_used": {
+            "default": 0,
+            "title": "Iterations Used",
+            "type": "integer"
+          },
+          "iterations_saved": {
+            "default": 0,
+            "title": "Iterations Saved",
+            "type": "integer"
+          },
+          "citations_found": {
+            "default": 0,
+            "title": "Citations Found",
+            "type": "integer"
+          }
+        },
+        "title": "TerminationSignal",
+        "type": "object"
+      },
+      "TerminationTrigger": {
+        "description": "Deterministic reason a bounded ReAct loop stopped (Module 1).\n\n``MAX_ITERATIONS`` is the hard backstop that always fires when no earlier\nsignal triggers; the others are opt-in early-exit signals gated behind\n``enable_early_termination`` so default behavior is unchanged.",
+        "enum": [
+          "goal_achieved",
+          "confidence_plateau",
+          "checkagent_early_stop",
+          "max_iterations",
+          "citation_satisfied",
+          "tool_error"
+        ],
+        "title": "TerminationTrigger",
+        "type": "string"
+      }
+    },
+    "properties": {
+      "role": {
+        "title": "Role",
+        "type": "string"
+      },
+      "spec": {
+        "$ref": "#/$defs/LoopSpec"
+      },
+      "steps": {
+        "items": {
+          "$ref": "#/$defs/LoopStep"
+        },
+        "title": "Steps",
+        "type": "array"
+      },
+      "stop_reason": {
+        "default": "completed",
+        "enum": [
+          "completed",
+          "confidence_reached",
+          "max_iterations",
+          "insufficient_context",
+          "tool_error",
+          "no_tool_needed"
+        ],
+        "title": "Stop Reason",
+        "type": "string"
+      },
+      "completed": {
+        "default": true,
+        "title": "Completed",
+        "type": "boolean"
+      },
+      "budget": {
+        "$ref": "#/$defs/LoopBudget"
+      },
+      "termination_signal": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/TerminationSignal"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      }
+    },
+    "required": [
+      "role",
+      "spec"
+    ],
+    "title": "LoopTrace",
+    "type": "object"
+  },
+  "GraphExpansion": {
+    "$defs": {
+      "KnowledgeGraphEdge": {
+        "properties": {
+          "edge_id": {
+            "title": "Edge Id",
+            "type": "string"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "relation": {
+            "title": "Relation",
+            "type": "string"
+          },
+          "target": {
+            "title": "Target",
+            "type": "string"
+          },
+          "evidence_chunk_id": {
+            "default": "",
+            "title": "Evidence Chunk Id",
+            "type": "string"
+          },
+          "confidence": {
+            "default": 0,
+            "title": "Confidence",
+            "type": "number"
+          }
+        },
+        "required": [
+          "edge_id",
+          "source",
+          "relation",
+          "target"
+        ],
+        "title": "KnowledgeGraphEdge",
+        "type": "object"
+      }
+    },
+    "properties": {
+      "enabled": {
+        "default": false,
+        "title": "Enabled",
+        "type": "boolean"
+      },
+      "query_terms": {
+        "items": {
+          "type": "string"
+        },
+        "title": "Query Terms",
+        "type": "array"
+      },
+      "expanded_terms": {
+        "items": {
+          "type": "string"
+        },
+        "title": "Expanded Terms",
+        "type": "array"
+      },
+      "edges": {
+        "items": {
+          "$ref": "#/$defs/KnowledgeGraphEdge"
+        },
+        "title": "Edges",
+        "type": "array"
+      }
+    },
+    "title": "GraphExpansion",
+    "type": "object"
+  },
+  "MemoryReflection": {
+    "properties": {
+      "conversation_summary": {
+        "default": "",
+        "title": "Conversation Summary",
+        "type": "string"
+      },
+      "key_insights": {
+        "items": {
+          "type": "string"
+        },
+        "title": "Key Insights",
+        "type": "array"
+      },
+      "risk_lessons": {
+        "items": {
+          "type": "string"
+        },
+        "title": "Risk Lessons",
+        "type": "array"
+      },
+      "reinforcement_queries": {
+        "items": {
+          "type": "string"
+        },
+        "title": "Reinforcement Queries",
+        "type": "array"
+      },
+      "memory_write_recommended": {
+        "default": false,
+        "title": "Memory Write Recommended",
+        "type": "boolean"
+      },
+      "reason": {
+        "default": "",
+        "title": "Reason",
+        "type": "string"
+      }
+    },
+    "title": "MemoryReflection",
+    "type": "object"
+  },
+  "RiskAssessment": {
+    "properties": {
+      "severity": {
+        "default": "none",
+        "enum": [
+          "none",
+          "low",
+          "medium",
+          "high"
+        ],
+        "title": "Severity",
+        "type": "string"
+      },
+      "categories": {
+        "items": {
+          "type": "string"
+        },
+        "title": "Categories",
+        "type": "array"
+      },
+      "flags": {
+        "items": {
+          "type": "string"
+        },
+        "title": "Flags",
+        "type": "array"
+      },
+      "requires_human_review": {
+        "default": false,
+        "title": "Requires Human Review",
+        "type": "boolean"
+      },
+      "guardrails": {
+        "items": {
+          "type": "string"
+        },
+        "title": "Guardrails",
+        "type": "array"
+      }
+    },
+    "title": "RiskAssessment",
+    "type": "object"
+  },
+  "BadcaseRecord": {
+    "$defs": {
+      "AgentHarnessMetadata": {
+        "properties": {
+          "name": {
+            "default": "allcallall_v1",
+            "title": "Name",
+            "type": "string"
+          },
+          "graph_name": {
+            "default": "workflow_dag_with_bounded_loops",
+            "title": "Graph Name",
+            "type": "string"
+          },
+          "runtime": {
+            "default": "python_langgraph",
+            "title": "Runtime",
+            "type": "string"
+          },
+          "prompt_version": {
+            "default": "",
+            "title": "Prompt Version",
+            "type": "string"
+          },
+          "input_modalities": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Input Modalities",
+            "type": "array"
+          }
+        },
+        "title": "AgentHarnessMetadata",
+        "type": "object"
+      },
+      "AgenticRAGConfig": {
+        "additionalProperties": false,
+        "properties": {
+          "enabled": {
+            "default": false,
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "max_steps": {
+            "default": 3,
+            "title": "Max Steps",
+            "type": "integer"
+          },
+          "allowed_source_types": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Allowed Source Types",
+            "type": "array"
+          },
+          "min_confidence": {
+            "default": 0.6,
+            "title": "Min Confidence",
+            "type": "number"
+          }
+        },
+        "title": "AgenticRAGConfig",
+        "type": "object"
+      },
+      "ApprovalDecision": {
+        "properties": {
+          "tool_call_id": {
+            "title": "Tool Call Id",
+            "type": "string"
+          },
+          "decision": {
+            "enum": [
+              "approve",
+              "reject"
+            ],
+            "title": "Decision",
+            "type": "string"
+          }
+        },
+        "required": [
+          "tool_call_id",
+          "decision"
+        ],
+        "title": "ApprovalDecision",
+        "type": "object"
+      },
+      "BadcaseCategory": {
+        "enum": [
+          "retrieval_miss",
+          "hallucination",
+          "route_error",
+          "approval_bypass",
+          "timeout",
+          "review_reject",
+          "user_decline",
+          "unsupported_mishandle",
+          "runtime_error"
+        ],
+        "title": "BadcaseCategory",
+        "type": "string"
+      },
+      "BadcaseSeverity": {
+        "enum": [
+          "low",
+          "medium",
+          "high"
+        ],
+        "title": "BadcaseSeverity",
+        "type": "string"
+      },
+      "BadcaseSource": {
+        "enum": [
+          "auto_review",
+          "auto_runtime",
+          "sampling_audit",
+          "user_feedback"
+        ],
+        "title": "BadcaseSource",
+        "type": "string"
+      },
+      "Citation": {
+        "properties": {
+          "chunk_id": {
+            "default": "",
+            "title": "Chunk Id",
+            "type": "string"
+          },
+          "source_type": {
+            "title": "Source Type",
+            "type": "string"
+          },
+          "source_id": {
+            "title": "Source Id",
+            "type": "string"
+          },
+          "source_title": {
+            "default": "",
+            "title": "Source Title",
+            "type": "string"
+          },
+          "title": {
+            "default": "",
+            "title": "Title",
+            "type": "string"
+          },
+          "snippet": {
+            "title": "Snippet",
+            "type": "string"
+          },
+          "score": {
+            "default": 0,
+            "title": "Score",
+            "type": "integer"
+          },
+          "retrieval_mode": {
+            "default": "",
+            "title": "Retrieval Mode",
+            "type": "string"
+          },
+          "rerank_score": {
+            "default": 0,
+            "title": "Rerank Score",
+            "type": "number"
+          },
+          "rerank_reason": {
+            "default": "",
+            "title": "Rerank Reason",
+            "type": "string"
+          },
+          "final_rank": {
+            "default": 0,
+            "title": "Final Rank",
+            "type": "integer"
+          },
+          "recording_session_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Recording Session Id"
+          },
+          "recording_file_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Recording File Id"
+          },
+          "transcript_segment_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Transcript Segment Id"
+          },
+          "start_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Start Ms"
+          },
+          "end_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "End Ms"
+          }
+        },
+        "required": [
+          "source_type",
+          "source_id",
+          "snippet"
+        ],
+        "title": "Citation",
+        "type": "object"
+      },
+      "ContextChunk": {
+        "properties": {
+          "chunk_id": {
+            "default": "",
+            "title": "Chunk Id",
+            "type": "string"
+          },
+          "source_type": {
+            "title": "Source Type",
+            "type": "string"
+          },
+          "source_id": {
+            "title": "Source Id",
+            "type": "string"
+          },
+          "source_title": {
+            "default": "",
+            "title": "Source Title",
+            "type": "string"
+          },
+          "title": {
+            "default": "",
+            "title": "Title",
+            "type": "string"
+          },
+          "snippet": {
+            "title": "Snippet",
+            "type": "string"
+          },
+          "score": {
+            "default": 0,
+            "title": "Score",
+            "type": "integer"
+          },
+          "retrieval_mode": {
+            "default": "",
+            "title": "Retrieval Mode",
+            "type": "string"
+          },
+          "bm25_rank": {
+            "default": 0,
+            "title": "Bm25 Rank",
+            "type": "integer"
+          },
+          "vector_rank": {
+            "default": 0,
+            "title": "Vector Rank",
+            "type": "integer"
+          },
+          "rrf_score": {
+            "default": 0,
+            "title": "Rrf Score",
+            "type": "number"
+          },
+          "bm25_score": {
+            "default": 0,
+            "title": "Bm25 Score",
+            "type": "number"
+          },
+          "vector_score": {
+            "default": 0,
+            "title": "Vector Score",
+            "type": "number"
+          },
+          "rerank_score": {
+            "default": 0,
+            "title": "Rerank Score",
+            "type": "number"
+          },
+          "rerank_reason": {
+            "default": "",
+            "title": "Rerank Reason",
+            "type": "string"
+          },
+          "final_rank": {
+            "default": 0,
+            "title": "Final Rank",
+            "type": "integer"
+          },
+          "recording_session_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Recording Session Id"
+          },
+          "recording_file_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Recording File Id"
+          },
+          "transcript_segment_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Transcript Segment Id"
+          },
+          "start_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Start Ms"
+          },
+          "end_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "End Ms"
+          }
+        },
+        "required": [
+          "source_type",
+          "source_id",
+          "snippet"
+        ],
+        "title": "ContextChunk",
+        "type": "object"
+      },
+      "ContextManifest": {
+        "description": "Context-collection accounting emitted by the Go backend.",
+        "properties": {
+          "selected": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Selected",
+            "type": "object"
+          },
+          "truncated": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Truncated",
+            "type": "array"
+          },
+          "serialized_bytes": {
+            "default": 0,
+            "title": "Serialized Bytes",
+            "type": "integer"
+          },
+          "estimated_tokens": {
+            "default": 0,
+            "title": "Estimated Tokens",
+            "type": "integer"
+          },
+          "sql_statements": {
+            "default": 0,
+            "title": "Sql Statements",
+            "type": "integer"
+          }
+        },
+        "title": "ContextManifest",
+        "type": "object"
+      },
+      "ContextSufficiency": {
+        "properties": {
+          "sufficient": {
+            "default": true,
+            "title": "Sufficient",
+            "type": "boolean"
+          },
+          "confidence": {
+            "default": 1,
+            "title": "Confidence",
+            "type": "number"
+          },
+          "reason": {
+            "default": "",
+            "title": "Reason",
+            "type": "string"
+          },
+          "missing_info": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Missing Info",
+            "type": "array"
+          }
+        },
+        "title": "ContextSufficiency",
+        "type": "object"
+      },
+      "ConversationMessage": {
+        "properties": {
+          "id": {
+            "default": 0,
+            "title": "Id",
+            "type": "integer"
+          },
+          "sender_id": {
+            "default": 0,
+            "title": "Sender Id",
+            "type": "integer"
+          },
+          "body": {
+            "default": "",
+            "title": "Body",
+            "type": "string"
+          },
+          "created_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Created At"
+          }
+        },
+        "title": "ConversationMessage",
+        "type": "object"
+      },
+      "ConversationNote": {
+        "properties": {
+          "id": {
+            "default": 0,
+            "title": "Id",
+            "type": "integer"
+          },
+          "author_id": {
+            "default": 0,
+            "title": "Author Id",
+            "type": "integer"
+          },
+          "body": {
+            "default": "",
+            "title": "Body",
+            "type": "string"
+          },
+          "created_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Created At"
+          }
+        },
+        "title": "ConversationNote",
+        "type": "object"
+      },
+      "CriticResult": {
+        "properties": {
+          "passed": {
+            "default": true,
+            "title": "Passed",
+            "type": "boolean"
+          },
+          "issues": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Issues",
+            "type": "array"
+          },
+          "citation_coverage": {
+            "default": 0,
+            "title": "Citation Coverage",
+            "type": "number"
+          },
+          "budget_respected": {
+            "default": true,
+            "title": "Budget Respected",
+            "type": "boolean"
+          },
+          "write_proposal_safe": {
+            "default": true,
+            "title": "Write Proposal Safe",
+            "type": "boolean"
+          },
+          "grounding_passed": {
+            "default": true,
+            "title": "Grounding Passed",
+            "type": "boolean"
+          },
+          "context_sufficient": {
+            "default": true,
+            "title": "Context Sufficient",
+            "type": "boolean"
+          }
+        },
+        "title": "CriticResult",
+        "type": "object"
+      },
+      "EvidencePack": {
+        "properties": {
+          "selected_chunk_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Selected Chunk Ids",
+            "type": "array"
+          },
+          "rejected_count": {
+            "default": 0,
+            "title": "Rejected Count",
+            "type": "integer"
+          },
+          "confidence": {
+            "default": 0,
+            "title": "Confidence",
+            "type": "number"
+          },
+          "source_types": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Source Types",
+            "type": "array"
+          },
+          "snippets": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Snippets",
+            "type": "array"
+          },
+          "citations": {
+            "items": {
+              "$ref": "#/$defs/Citation"
+            },
+            "title": "Citations",
+            "type": "array"
+          },
+          "route_intent": {
+            "default": "",
+            "title": "Route Intent",
+            "type": "string"
+          },
+          "coverage": {
+            "default": 0,
+            "title": "Coverage",
+            "type": "number"
+          },
+          "graph_edges": {
+            "items": {
+              "$ref": "#/$defs/KnowledgeGraphEdge"
+            },
+            "title": "Graph Edges",
+            "type": "array"
+          }
+        },
+        "title": "EvidencePack",
+        "type": "object"
+      },
+      "GraphExpansion": {
+        "properties": {
+          "enabled": {
+            "default": false,
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "query_terms": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Query Terms",
+            "type": "array"
+          },
+          "expanded_terms": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Expanded Terms",
+            "type": "array"
+          },
+          "edges": {
+            "items": {
+              "$ref": "#/$defs/KnowledgeGraphEdge"
+            },
+            "title": "Edges",
+            "type": "array"
+          }
+        },
+        "title": "GraphExpansion",
+        "type": "object"
+      },
+      "InputAttachment": {
+        "description": "Optional non-text input metadata preprocessed by the Go backend.",
+        "properties": {
+          "attachment_id": {
+            "default": "",
+            "title": "Attachment Id",
+            "type": "string"
+          },
+          "modality": {
+            "default": "file",
+            "enum": [
+              "text",
+              "image",
+              "audio",
+              "video",
+              "file"
+            ],
+            "title": "Modality",
+            "type": "string"
+          },
+          "filename": {
+            "default": "",
+            "title": "Filename",
+            "type": "string"
+          },
+          "mime_type": {
+            "default": "",
+            "title": "Mime Type",
+            "type": "string"
+          },
+          "size_bytes": {
+            "default": 0,
+            "title": "Size Bytes",
+            "type": "integer"
+          },
+          "uri": {
+            "default": "",
+            "title": "Uri",
+            "type": "string"
+          },
+          "description": {
+            "default": "",
+            "title": "Description",
+            "type": "string"
+          },
+          "extracted_text": {
+            "default": "",
+            "title": "Extracted Text",
+            "type": "string"
+          },
+          "ocr_text": {
+            "default": "",
+            "title": "Ocr Text",
+            "type": "string"
+          },
+          "caption_text": {
+            "default": "",
+            "title": "Caption Text",
+            "type": "string"
+          },
+          "transcript_text": {
+            "default": "",
+            "title": "Transcript Text",
+            "type": "string"
+          },
+          "metadata": {
+            "additionalProperties": true,
+            "title": "Metadata",
+            "type": "object"
+          }
+        },
+        "title": "InputAttachment",
+        "type": "object"
+      },
+      "IntentRoute": {
+        "properties": {
+          "intent": {
+            "default": "chat",
+            "enum": [
+              "chat",
+              "consult",
+              "risk"
+            ],
+            "title": "Intent",
+            "type": "string"
+          },
+          "target_workflow": {
+            "default": "",
+            "title": "Target Workflow",
+            "type": "string"
+          },
+          "confidence": {
+            "default": 0,
+            "title": "Confidence",
+            "type": "number"
+          },
+          "rationale": {
+            "default": "",
+            "title": "Rationale",
+            "type": "string"
+          },
+          "required_source_types": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Required Source Types",
+            "type": "array"
+          },
+          "retrieval_strategy": {
+            "default": "adaptive",
+            "enum": [
+              "none",
+              "single_pass",
+              "adaptive",
+              "graph_augmented",
+              "multi_hop"
+            ],
+            "title": "Retrieval Strategy",
+            "type": "string"
+          }
+        },
+        "title": "IntentRoute",
+        "type": "object"
+      },
+      "KnowledgeGraphEdge": {
+        "properties": {
+          "edge_id": {
+            "title": "Edge Id",
+            "type": "string"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "relation": {
+            "title": "Relation",
+            "type": "string"
+          },
+          "target": {
+            "title": "Target",
+            "type": "string"
+          },
+          "evidence_chunk_id": {
+            "default": "",
+            "title": "Evidence Chunk Id",
+            "type": "string"
+          },
+          "confidence": {
+            "default": 0,
+            "title": "Confidence",
+            "type": "number"
+          }
+        },
+        "required": [
+          "edge_id",
+          "source",
+          "relation",
+          "target"
+        ],
+        "title": "KnowledgeGraphEdge",
+        "type": "object"
+      },
+      "LoopBudget": {
+        "properties": {
+          "max_steps": {
+            "default": 0,
+            "title": "Max Steps",
+            "type": "integer"
+          },
+          "used_steps": {
+            "default": 0,
+            "title": "Used Steps",
+            "type": "integer"
+          },
+          "read_tool_calls": {
+            "default": 0,
+            "title": "Read Tool Calls",
+            "type": "integer"
+          },
+          "write_tool_proposals": {
+            "default": 0,
+            "title": "Write Tool Proposals",
+            "type": "integer"
+          }
+        },
+        "title": "LoopBudget",
+        "type": "object"
+      },
+      "LoopSpec": {
+        "properties": {
+          "role": {
+            "title": "Role",
+            "type": "string"
+          },
+          "objective": {
+            "default": "",
+            "title": "Objective",
+            "type": "string"
+          },
+          "max_steps": {
+            "default": 0,
+            "title": "Max Steps",
+            "type": "integer"
+          },
+          "allowed_tools": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Allowed Tools",
+            "type": "array"
+          },
+          "stop_conditions": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Stop Conditions",
+            "type": "array"
+          }
+        },
+        "required": [
+          "role"
+        ],
+        "title": "LoopSpec",
+        "type": "object"
+      },
+      "LoopStep": {
+        "properties": {
+          "iteration": {
+            "default": 0,
+            "title": "Iteration",
+            "type": "integer"
+          },
+          "role": {
+            "default": "",
+            "title": "Role",
+            "type": "string"
+          },
+          "thought_summary": {
+            "default": "",
+            "title": "Thought Summary",
+            "type": "string"
+          },
+          "selected_skill": {
+            "default": "",
+            "title": "Selected Skill",
+            "type": "string"
+          },
+          "input_schema": {
+            "additionalProperties": true,
+            "title": "Input Schema",
+            "type": "object"
+          },
+          "observation": {
+            "default": "",
+            "title": "Observation",
+            "type": "string"
+          },
+          "citation_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Citation Ids",
+            "type": "array"
+          },
+          "confidence": {
+            "default": 0,
+            "title": "Confidence",
+            "type": "number"
+          },
+          "stop_reason": {
+            "default": "completed",
+            "enum": [
+              "completed",
+              "confidence_reached",
+              "max_iterations",
+              "insufficient_context",
+              "tool_error",
+              "no_tool_needed"
+            ],
+            "title": "Stop Reason",
+            "type": "string"
+          },
+          "budget_used": {
+            "$ref": "#/$defs/LoopBudget"
+          }
+        },
+        "title": "LoopStep",
+        "type": "object"
+      },
+      "LoopTrace": {
+        "properties": {
+          "role": {
+            "title": "Role",
+            "type": "string"
+          },
+          "spec": {
+            "$ref": "#/$defs/LoopSpec"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/$defs/LoopStep"
+            },
+            "title": "Steps",
+            "type": "array"
+          },
+          "stop_reason": {
+            "default": "completed",
+            "enum": [
+              "completed",
+              "confidence_reached",
+              "max_iterations",
+              "insufficient_context",
+              "tool_error",
+              "no_tool_needed"
+            ],
+            "title": "Stop Reason",
+            "type": "string"
+          },
+          "completed": {
+            "default": true,
+            "title": "Completed",
+            "type": "boolean"
+          },
+          "budget": {
+            "$ref": "#/$defs/LoopBudget"
+          },
+          "termination_signal": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/TerminationSignal"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          }
+        },
+        "required": [
+          "role",
+          "spec"
+        ],
+        "title": "LoopTrace",
+        "type": "object"
+      },
+      "MeetingBriefRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "request_id": {
+            "default": "",
+            "title": "Request Id",
+            "type": "string"
+          },
+          "execution_id": {
+            "default": "",
+            "title": "Execution Id",
+            "type": "string"
+          },
+          "expected_checkpoint_version": {
+            "default": 0,
+            "title": "Expected Checkpoint Version",
+            "type": "integer"
+          },
+          "tool_capability": {
+            "default": "",
+            "title": "Tool Capability",
+            "type": "string"
+          },
+          "organization_id": {
+            "title": "Organization Id",
+            "type": "integer"
+          },
+          "user_id": {
+            "title": "User Id",
+            "type": "integer"
+          },
+          "conversation_id": {
+            "title": "Conversation Id",
+            "type": "integer"
+          },
+          "agent_run_id": {
+            "default": 0,
+            "title": "Agent Run Id",
+            "type": "integer"
+          },
+          "workflow_run_id": {
+            "title": "Workflow Run Id",
+            "type": "integer"
+          },
+          "preset": {
+            "default": "meeting_brief",
+            "title": "Preset",
+            "type": "string"
+          },
+          "goal": {
+            "title": "Goal",
+            "type": "string"
+          },
+          "messages": {
+            "items": {
+              "$ref": "#/$defs/ConversationMessage"
+            },
+            "title": "Messages",
+            "type": "array"
+          },
+          "notes": {
+            "items": {
+              "$ref": "#/$defs/ConversationNote"
+            },
+            "title": "Notes",
+            "type": "array"
+          },
+          "meeting_transcripts": {
+            "items": {
+              "$ref": "#/$defs/MeetingTranscriptSegment"
+            },
+            "title": "Meeting Transcripts",
+            "type": "array"
+          },
+          "context_chunks": {
+            "items": {
+              "$ref": "#/$defs/ContextChunk"
+            },
+            "title": "Context Chunks",
+            "type": "array"
+          },
+          "attachments": {
+            "items": {
+              "$ref": "#/$defs/InputAttachment"
+            },
+            "title": "Attachments",
+            "type": "array"
+          },
+          "tool_policy": {
+            "$ref": "#/$defs/ToolPolicy"
+          },
+          "max_iterations": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Max Iterations",
+            "type": "object"
+          },
+          "agentic_rag": {
+            "$ref": "#/$defs/AgenticRAGConfig"
+          },
+          "model_history": {
+            "default": "",
+            "title": "Model History",
+            "type": "string"
+          },
+          "long_term_memory": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Long Term Memory",
+            "type": "array"
+          },
+          "retrieval_mode": {
+            "default": "hybrid",
+            "enum": [
+              "go_context",
+              "rag_runtime",
+              "hybrid"
+            ],
+            "title": "Retrieval Mode",
+            "type": "string"
+          },
+          "context_fingerprint": {
+            "default": "",
+            "title": "Context Fingerprint",
+            "type": "string"
+          },
+          "corpus_version": {
+            "default": "",
+            "title": "Corpus Version",
+            "type": "string"
+          },
+          "context_manifest": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/ContextManifest"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          }
+        },
+        "required": [
+          "organization_id",
+          "user_id",
+          "conversation_id",
+          "workflow_run_id",
+          "goal"
+        ],
+        "title": "MeetingBriefRequest",
+        "type": "object"
+      },
+      "MeetingBriefResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "status": {
+            "default": "requires_action",
+            "enum": [
+              "ready",
+              "requires_action",
+              "failed"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "runtime": {
+            "default": "python_langgraph",
+            "title": "Runtime",
+            "type": "string"
+          },
+          "provider": {
+            "default": "rules",
+            "title": "Provider",
+            "type": "string"
+          },
+          "execution_id": {
+            "default": "",
+            "title": "Execution Id",
+            "type": "string"
+          },
+          "checkpoint_id": {
+            "default": "",
+            "title": "Checkpoint Id",
+            "type": "string"
+          },
+          "checkpoint_version": {
+            "default": 0,
+            "title": "Checkpoint Version",
+            "type": "integer"
+          },
+          "summary": {
+            "default": "",
+            "title": "Summary",
+            "type": "string"
+          },
+          "action_items": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Action Items",
+            "type": "array"
+          },
+          "next_step": {
+            "default": "",
+            "title": "Next Step",
+            "type": "string"
+          },
+          "risk_flags": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Risk Flags",
+            "type": "array"
+          },
+          "citations": {
+            "items": {
+              "$ref": "#/$defs/Citation"
+            },
+            "title": "Citations",
+            "type": "array"
+          },
+          "role_results": {
+            "items": {
+              "$ref": "#/$defs/RoleResult"
+            },
+            "title": "Role Results",
+            "type": "array"
+          },
+          "trace_events": {
+            "items": {
+              "$ref": "#/$defs/TraceEvent"
+            },
+            "title": "Trace Events",
+            "type": "array"
+          },
+          "proposed_tool_calls": {
+            "items": {
+              "$ref": "#/$defs/ToolProposal"
+            },
+            "title": "Proposed Tool Calls",
+            "type": "array"
+          },
+          "pending_approval": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/PendingApproval"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "approval_decisions": {
+            "items": {
+              "$ref": "#/$defs/ApprovalDecision"
+            },
+            "title": "Approval Decisions",
+            "type": "array"
+          },
+          "prompt_version": {
+            "default": "",
+            "title": "Prompt Version",
+            "type": "string"
+          },
+          "grounding_check_result": {
+            "additionalProperties": true,
+            "title": "Grounding Check Result",
+            "type": "object"
+          },
+          "retrieval_plan": {
+            "$ref": "#/$defs/RetrievalPlan"
+          },
+          "retrieval_attempts": {
+            "items": {
+              "$ref": "#/$defs/RetrievalAttempt"
+            },
+            "title": "Retrieval Attempts",
+            "type": "array"
+          },
+          "evidence_pack": {
+            "$ref": "#/$defs/EvidencePack"
+          },
+          "context_sufficiency": {
+            "$ref": "#/$defs/ContextSufficiency"
+          },
+          "intent_route": {
+            "$ref": "#/$defs/IntentRoute"
+          },
+          "route_decision": {
+            "$ref": "#/$defs/RouteDecision"
+          },
+          "critic_result": {
+            "$ref": "#/$defs/CriticResult"
+          },
+          "harness": {
+            "$ref": "#/$defs/AgentHarnessMetadata"
+          },
+          "loop_traces": {
+            "items": {
+              "$ref": "#/$defs/LoopTrace"
+            },
+            "title": "Loop Traces",
+            "type": "array"
+          },
+          "stop_reason": {
+            "default": "completed",
+            "title": "Stop Reason",
+            "type": "string"
+          },
+          "budget": {
+            "$ref": "#/$defs/LoopBudget"
+          },
+          "graph_expansion": {
+            "$ref": "#/$defs/GraphExpansion"
+          },
+          "memory_reflection": {
+            "$ref": "#/$defs/MemoryReflection"
+          },
+          "risk_assessment": {
+            "$ref": "#/$defs/RiskAssessment"
+          },
+          "output_decision": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/OutputDecision"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "termination_signals": {
+            "items": {
+              "$ref": "#/$defs/TerminationSignal"
+            },
+            "title": "Termination Signals",
+            "type": "array"
+          },
+          "error": {
+            "default": "",
+            "title": "Error",
+            "type": "string"
+          }
+        },
+        "title": "MeetingBriefResponse",
+        "type": "object"
+      },
+      "MeetingTranscriptSegment": {
+        "properties": {
+          "id": {
+            "default": 0,
+            "title": "Id",
+            "type": "integer"
+          },
+          "recording_session_id": {
+            "default": 0,
+            "title": "Recording Session Id",
+            "type": "integer"
+          },
+          "recording_file_id": {
+            "default": 0,
+            "title": "Recording File Id",
+            "type": "integer"
+          },
+          "start_ms": {
+            "default": 0,
+            "title": "Start Ms",
+            "type": "integer"
+          },
+          "end_ms": {
+            "default": 0,
+            "title": "End Ms",
+            "type": "integer"
+          },
+          "text": {
+            "default": "",
+            "title": "Text",
+            "type": "string"
+          },
+          "speaker": {
+            "default": "",
+            "title": "Speaker",
+            "type": "string"
+          }
+        },
+        "title": "MeetingTranscriptSegment",
+        "type": "object"
+      },
+      "MemoryReflection": {
+        "properties": {
+          "conversation_summary": {
+            "default": "",
+            "title": "Conversation Summary",
+            "type": "string"
+          },
+          "key_insights": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Key Insights",
+            "type": "array"
+          },
+          "risk_lessons": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Risk Lessons",
+            "type": "array"
+          },
+          "reinforcement_queries": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Reinforcement Queries",
+            "type": "array"
+          },
+          "memory_write_recommended": {
+            "default": false,
+            "title": "Memory Write Recommended",
+            "type": "boolean"
+          },
+          "reason": {
+            "default": "",
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "title": "MemoryReflection",
+        "type": "object"
+      },
+      "OutputDecision": {
+        "description": "Single source of truth for the two-tier CheckAgent review (Module 3).\n\nAggregates the L1 quality gate (``quality_check``) and L2 safety gate\n(``safety_check``) outcomes into one auditable, serializable object that\nis attached to the :class:`WorkflowResponse` and persisted in checkpoints.\nAll fields are Optional-with-default so old checkpoints deserialize cleanly.",
+        "properties": {
+          "final_verdict": {
+            "default": "accept",
+            "enum": [
+              "accept",
+              "reject",
+              "escalate"
+            ],
+            "title": "Final Verdict",
+            "type": "string"
+          },
+          "l1_decision": {
+            "default": "",
+            "title": "L1 Decision",
+            "type": "string"
+          },
+          "l2_decision": {
+            "default": "",
+            "title": "L2 Decision",
+            "type": "string"
+          },
+          "revision_count": {
+            "default": 0,
+            "title": "Revision Count",
+            "type": "integer"
+          },
+          "quality_trend": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Quality Trend",
+            "type": "array"
+          },
+          "confidence_trajectory": {
+            "items": {
+              "type": "number"
+            },
+            "title": "Confidence Trajectory",
+            "type": "array"
+          },
+          "check_log": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Check Log",
+            "type": "array"
+          },
+          "total_review_cycles": {
+            "default": 1,
+            "title": "Total Review Cycles",
+            "type": "integer"
+          },
+          "rationale": {
+            "default": "",
+            "title": "Rationale",
+            "type": "string"
+          }
+        },
+        "title": "OutputDecision",
+        "type": "object"
+      },
+      "PendingApproval": {
+        "properties": {
+          "type": {
+            "const": "tool_approval",
+            "default": "tool_approval",
+            "title": "Type",
+            "type": "string"
+          },
+          "approval_request_id": {
+            "title": "Approval Request Id",
+            "type": "string"
+          },
+          "tools": {
+            "items": {
+              "$ref": "#/$defs/PendingApprovalTool"
+            },
+            "title": "Tools",
+            "type": "array"
+          }
+        },
+        "required": [
+          "approval_request_id"
+        ],
+        "title": "PendingApproval",
+        "type": "object"
+      },
+      "PendingApprovalTool": {
+        "properties": {
+          "tool_call_id": {
+            "title": "Tool Call Id",
+            "type": "string"
+          },
+          "tool_name": {
+            "title": "Tool Name",
+            "type": "string"
+          },
+          "arguments": {
+            "additionalProperties": true,
+            "title": "Arguments",
+            "type": "object"
+          },
+          "arguments_sha256": {
+            "title": "Arguments Sha256",
+            "type": "string"
+          },
+          "reason": {
+            "default": "",
+            "title": "Reason",
+            "type": "string"
+          },
+          "mcp_installation_id": {
+            "default": 0,
+            "title": "Mcp Installation Id",
+            "type": "integer"
+          },
+          "mcp_revision_id": {
+            "default": 0,
+            "title": "Mcp Revision Id",
+            "type": "integer"
+          },
+          "mcp_tool_id": {
+            "default": 0,
+            "title": "Mcp Tool Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "tool_call_id",
+          "tool_name",
+          "arguments_sha256"
+        ],
+        "title": "PendingApprovalTool",
+        "type": "object"
+      },
+      "RetrievalAttempt": {
+        "properties": {
+          "step": {
+            "title": "Step",
+            "type": "integer"
+          },
+          "query": {
+            "title": "Query",
+            "type": "string"
+          },
+          "tool_name": {
+            "title": "Tool Name",
+            "type": "string"
+          },
+          "source_scope": {
+            "default": "all",
+            "title": "Source Scope",
+            "type": "string"
+          },
+          "hit_count": {
+            "default": 0,
+            "title": "Hit Count",
+            "type": "integer"
+          },
+          "source_types": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Source Types",
+            "type": "array"
+          },
+          "selected_chunk_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Selected Chunk Ids",
+            "type": "array"
+          },
+          "observation": {
+            "default": "",
+            "title": "Observation",
+            "type": "string"
+          },
+          "refined": {
+            "default": false,
+            "title": "Refined",
+            "type": "boolean"
+          },
+          "confidence": {
+            "default": 0,
+            "title": "Confidence",
+            "type": "number"
+          },
+          "strategy": {
+            "default": "",
+            "title": "Strategy",
+            "type": "string"
+          },
+          "expanded_terms": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Expanded Terms",
+            "type": "array"
+          },
+          "graph_edge_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Graph Edge Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "step",
+          "query",
+          "tool_name"
+        ],
+        "title": "RetrievalAttempt",
+        "type": "object"
+      },
+      "RetrievalPlan": {
+        "properties": {
+          "enabled": {
+            "default": false,
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "max_steps": {
+            "default": 3,
+            "title": "Max Steps",
+            "type": "integer"
+          },
+          "min_confidence": {
+            "default": 0.6,
+            "title": "Min Confidence",
+            "type": "number"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/$defs/RetrievalPlanStep"
+            },
+            "title": "Steps",
+            "type": "array"
+          },
+          "intent_route": {
+            "$ref": "#/$defs/IntentRoute"
+          },
+          "graph_expansion": {
+            "$ref": "#/$defs/GraphExpansion"
+          }
+        },
+        "title": "RetrievalPlan",
+        "type": "object"
+      },
+      "RetrievalPlanStep": {
+        "properties": {
+          "step": {
+            "title": "Step",
+            "type": "integer"
+          },
+          "query": {
+            "title": "Query",
+            "type": "string"
+          },
+          "source_scope": {
+            "default": "all",
+            "title": "Source Scope",
+            "type": "string"
+          },
+          "tool_name": {
+            "default": "query_context_chunks",
+            "title": "Tool Name",
+            "type": "string"
+          },
+          "rationale": {
+            "default": "",
+            "title": "Rationale",
+            "type": "string"
+          },
+          "strategy": {
+            "default": "adaptive",
+            "title": "Strategy",
+            "type": "string"
+          },
+          "expanded_terms": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Expanded Terms",
+            "type": "array"
+          }
+        },
+        "required": [
+          "step",
+          "query"
+        ],
+        "title": "RetrievalPlanStep",
+        "type": "object"
+      },
+      "RiskAssessment": {
+        "properties": {
+          "severity": {
+            "default": "none",
+            "enum": [
+              "none",
+              "low",
+              "medium",
+              "high"
+            ],
+            "title": "Severity",
+            "type": "string"
+          },
+          "categories": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Categories",
+            "type": "array"
+          },
+          "flags": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Flags",
+            "type": "array"
+          },
+          "requires_human_review": {
+            "default": false,
+            "title": "Requires Human Review",
+            "type": "boolean"
+          },
+          "guardrails": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Guardrails",
+            "type": "array"
+          }
+        },
+        "title": "RiskAssessment",
+        "type": "object"
+      },
+      "RoleResult": {
+        "properties": {
+          "role": {
+            "title": "Role",
+            "type": "string"
+          },
+          "summary": {
+            "default": "",
+            "title": "Summary",
+            "type": "string"
+          },
+          "action_items": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Action Items",
+            "type": "array"
+          },
+          "next_step": {
+            "default": "",
+            "title": "Next Step",
+            "type": "string"
+          },
+          "risk_flags": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Risk Flags",
+            "type": "array"
+          },
+          "citations": {
+            "items": {
+              "$ref": "#/$defs/Citation"
+            },
+            "title": "Citations",
+            "type": "array"
+          },
+          "snippets": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Snippets",
+            "type": "array"
+          },
+          "react_trace": {
+            "items": {
+              "$ref": "#/$defs/TraceEvent"
+            },
+            "title": "React Trace",
+            "type": "array"
+          },
+          "termination_signal": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/TerminationSignal"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          }
+        },
+        "required": [
+          "role"
+        ],
+        "title": "RoleResult",
+        "type": "object"
+      },
+      "RouteDecision": {
+        "properties": {
+          "route": {
+            "default": "CHAT",
+            "enum": [
+              "CHAT",
+              "CONSULT",
+              "RISK",
+              "FOLLOW_UP",
+              "MEETING_RECAP"
+            ],
+            "title": "Route",
+            "type": "string"
+          },
+          "intent": {
+            "default": "",
+            "title": "Intent",
+            "type": "string"
+          },
+          "target_workflow": {
+            "default": "",
+            "title": "Target Workflow",
+            "type": "string"
+          },
+          "confidence": {
+            "default": 0,
+            "title": "Confidence",
+            "type": "number"
+          },
+          "rationale": {
+            "default": "",
+            "title": "Rationale",
+            "type": "string"
+          },
+          "retrieval_strategy": {
+            "default": "",
+            "title": "Retrieval Strategy",
+            "type": "string"
+          }
+        },
+        "title": "RouteDecision",
+        "type": "object"
+      },
+      "TerminationSignal": {
+        "description": "Carries the reason, trigger, and metrics of a ReAct loop termination.\n\nAttached to every :class:`RoleResult` so downstream projection\n(``LoopTrace``) and eval can reason about *why* the loop stopped and how\nmany iterations were saved versus the configured ``max_iterations``.",
+        "properties": {
+          "triggered": {
+            "default": false,
+            "title": "Triggered",
+            "type": "boolean"
+          },
+          "trigger": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/TerminationTrigger"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "reason": {
+            "default": "",
+            "title": "Reason",
+            "type": "string"
+          },
+          "goal_score": {
+            "default": 0.0,
+            "title": "Goal Score",
+            "type": "number"
+          },
+          "confidence_at_exit": {
+            "default": 0.0,
+            "title": "Confidence At Exit",
+            "type": "number"
+          },
+          "confidence_history": {
+            "items": {
+              "type": "number"
+            },
+            "title": "Confidence History",
+            "type": "array"
+          },
+          "iterations_used": {
+            "default": 0,
+            "title": "Iterations Used",
+            "type": "integer"
+          },
+          "iterations_saved": {
+            "default": 0,
+            "title": "Iterations Saved",
+            "type": "integer"
+          },
+          "citations_found": {
+            "default": 0,
+            "title": "Citations Found",
+            "type": "integer"
+          }
+        },
+        "title": "TerminationSignal",
+        "type": "object"
+      },
+      "TerminationTrigger": {
+        "description": "Deterministic reason a bounded ReAct loop stopped (Module 1).\n\n``MAX_ITERATIONS`` is the hard backstop that always fires when no earlier\nsignal triggers; the others are opt-in early-exit signals gated behind\n``enable_early_termination`` so default behavior is unchanged.",
+        "enum": [
+          "goal_achieved",
+          "confidence_plateau",
+          "checkagent_early_stop",
+          "max_iterations",
+          "citation_satisfied",
+          "tool_error"
+        ],
+        "title": "TerminationTrigger",
+        "type": "string"
+      },
+      "ToolPolicy": {
+        "properties": {
+          "read_tools": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Read Tools",
+            "type": "array"
+          },
+          "write_tools": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Write Tools",
+            "type": "array"
+          }
+        },
+        "title": "ToolPolicy",
+        "type": "object"
+      },
+      "ToolProposal": {
+        "properties": {
+          "tool_call_id": {
+            "default": "",
+            "title": "Tool Call Id",
+            "type": "string"
+          },
+          "tool_name": {
+            "title": "Tool Name",
+            "type": "string"
+          },
+          "arguments": {
+            "additionalProperties": true,
+            "title": "Arguments",
+            "type": "object"
+          },
+          "reason": {
+            "default": "",
+            "title": "Reason",
+            "type": "string"
+          },
+          "idempotency_key": {
+            "default": "",
+            "title": "Idempotency Key",
+            "type": "string"
+          },
+          "approval_required": {
+            "default": true,
+            "title": "Approval Required",
+            "type": "boolean"
+          },
+          "execution_mode": {
+            "default": "async_after_approval",
+            "enum": [
+              "proposal_only",
+              "async_after_approval"
+            ],
+            "title": "Execution Mode",
+            "type": "string"
+          },
+          "queue_name": {
+            "default": "agent_writebacks",
+            "title": "Queue Name",
+            "type": "string"
+          },
+          "priority": {
+            "default": "normal",
+            "enum": [
+              "low",
+              "normal",
+              "high"
+            ],
+            "title": "Priority",
+            "type": "string"
+          },
+          "max_attempts": {
+            "default": 3,
+            "title": "Max Attempts",
+            "type": "integer"
+          },
+          "rate_limit_key": {
+            "default": "",
+            "title": "Rate Limit Key",
+            "type": "string"
+          },
+          "dead_letter_queue": {
+            "default": "agent_writebacks_dead_letter",
+            "title": "Dead Letter Queue",
+            "type": "string"
+          },
+          "mcp_installation_id": {
+            "default": 0,
+            "title": "Mcp Installation Id",
+            "type": "integer"
+          },
+          "mcp_revision_id": {
+            "default": 0,
+            "title": "Mcp Revision Id",
+            "type": "integer"
+          },
+          "mcp_tool_id": {
+            "default": 0,
+            "title": "Mcp Tool Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "tool_name"
+        ],
+        "title": "ToolProposal",
+        "type": "object"
+      },
+      "TraceEvent": {
+        "properties": {
+          "event": {
+            "title": "Event",
+            "type": "string"
+          },
+          "node": {
+            "title": "Node",
+            "type": "string"
+          },
+          "role": {
+            "default": "",
+            "title": "Role",
+            "type": "string"
+          },
+          "status": {
+            "default": "completed",
+            "title": "Status",
+            "type": "string"
+          },
+          "iteration": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Iteration"
+          },
+          "thought": {
+            "default": "",
+            "title": "Thought",
+            "type": "string"
+          },
+          "tool_name": {
+            "default": "",
+            "title": "Tool Name",
+            "type": "string"
+          },
+          "tool_input": {
+            "additionalProperties": true,
+            "title": "Tool Input",
+            "type": "object"
+          },
+          "observation": {
+            "default": "",
+            "title": "Observation",
+            "type": "string"
+          },
+          "metadata": {
+            "additionalProperties": true,
+            "title": "Metadata",
+            "type": "object"
+          }
+        },
+        "required": [
+          "event",
+          "node"
+        ],
+        "title": "TraceEvent",
+        "type": "object"
+      }
+    },
+    "additionalProperties": false,
+    "description": "A captured failure sample for labeling and SFT reflow (Part 1).\n\nStores the full request/response snapshot so a badcase can be replayed or\nconverted into a training sample later. ``auto_signals`` records the\ndeterministic judgment evidence; human-assigned fields (``label_*``) are\nfilled during labeling and gate ``sft_eligible``.",
+    "properties": {
+      "id": {
+        "title": "Id",
+        "type": "string"
+      },
+      "created_at": {
+        "title": "Created At",
+        "type": "string"
+      },
+      "organization_id": {
+        "title": "Organization Id",
+        "type": "integer"
+      },
+      "workflow_run_id": {
+        "title": "Workflow Run Id",
+        "type": "integer"
+      },
+      "source": {
+        "$ref": "#/$defs/BadcaseSource"
+      },
+      "category": {
+        "$ref": "#/$defs/BadcaseCategory"
+      },
+      "severity": {
+        "$ref": "#/$defs/BadcaseSeverity"
+      },
+      "request": {
+        "$ref": "#/$defs/MeetingBriefRequest"
+      },
+      "response": {
+        "$ref": "#/$defs/MeetingBriefResponse"
+      },
+      "auto_signals": {
+        "additionalProperties": true,
+        "title": "Auto Signals",
+        "type": "object"
+      },
+      "label_corrected_response": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/MeetingBriefResponse"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "label_note": {
+        "default": "",
+        "title": "Label Note",
+        "type": "string"
+      },
+      "labeled_by": {
+        "default": "",
+        "title": "Labeled By",
+        "type": "string"
+      },
+      "labeled_at": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Labeled At"
+      },
+      "status": {
+        "default": "open",
+        "enum": [
+          "open",
+          "labeled",
+          "approved",
+          "training",
+          "resolved"
+        ],
+        "title": "Status",
+        "type": "string"
+      },
+      "sft_eligible": {
+        "default": false,
+        "title": "Sft Eligible",
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "id",
+      "created_at",
+      "organization_id",
+      "workflow_run_id",
+      "source",
+      "category",
+      "severity",
+      "request",
+      "response"
+    ],
+    "title": "BadcaseRecord",
+    "type": "object"
+  },
+  "ChatMessage": {
+    "additionalProperties": false,
+    "description": "A single turn in an SFT chat sample (Part 2).",
+    "properties": {
+      "role": {
+        "enum": [
+          "system",
+          "user",
+          "assistant"
+        ],
+        "title": "Role",
+        "type": "string"
+      },
+      "content": {
+        "title": "Content",
+        "type": "string"
+      }
+    },
+    "required": [
+      "role",
+      "content"
+    ],
+    "title": "ChatMessage",
+    "type": "object"
+  },
+  "SFTSample": {
+    "$defs": {
+      "ChatMessage": {
+        "additionalProperties": false,
+        "description": "A single turn in an SFT chat sample (Part 2).",
+        "properties": {
+          "role": {
+            "enum": [
+              "system",
+              "user",
+              "assistant"
+            ],
+            "title": "Role",
+            "type": "string"
+          },
+          "content": {
+            "title": "Content",
+            "type": "string"
+          }
+        },
+        "required": [
+          "role",
+          "content"
+        ],
+        "title": "ChatMessage",
+        "type": "object"
+      }
+    },
+    "additionalProperties": false,
+    "description": "A labeled badcase converted into a supervised fine-tuning sample (Part 2).\n\nStandard ``messages`` format so the JSONL export can be fed directly to an\nexternal fine-tuning platform. ``tags`` carry the badcase category/severity\nso training can stratify or reweight by failure type.",
+    "properties": {
+      "id": {
+        "title": "Id",
+        "type": "string"
+      },
+      "badcase_id": {
+        "title": "Badcase Id",
+        "type": "string"
+      },
+      "model_version": {
+        "title": "Model Version",
+        "type": "string"
+      },
+      "route": {
+        "title": "Route",
+        "type": "string"
+      },
+      "system_prompt": {
+        "title": "System Prompt",
+        "type": "string"
+      },
+      "messages": {
+        "items": {
+          "$ref": "#/$defs/ChatMessage"
+        },
+        "title": "Messages",
+        "type": "array"
+      },
+      "tags": {
+        "items": {
+          "type": "string"
+        },
+        "title": "Tags",
+        "type": "array"
+      },
+      "quality_score": {
+        "default": 0,
+        "title": "Quality Score",
+        "type": "number"
+      },
+      "created_at": {
+        "title": "Created At",
+        "type": "string"
+      }
+    },
+    "required": [
+      "id",
+      "badcase_id",
+      "model_version",
+      "route",
+      "system_prompt",
+      "messages",
+      "created_at"
+    ],
+    "title": "SFTSample",
+    "type": "object"
+  },
+  "ModelVersion": {
+    "additionalProperties": false,
+    "description": "A trained model artifact produced from badcase SFT reflow (Part 3).",
+    "properties": {
+      "version": {
+        "title": "Version",
+        "type": "string"
+      },
+      "base_version": {
+        "default": "",
+        "title": "Base Version",
+        "type": "string"
+      },
+      "trained_from_badcase_ids": {
+        "items": {
+          "type": "string"
+        },
+        "title": "Trained From Badcase Ids",
+        "type": "array"
+      },
+      "artifact_uri": {
+        "default": "",
+        "title": "Artifact Uri",
+        "type": "string"
+      },
+      "created_at": {
+        "title": "Created At",
+        "type": "string"
+      }
+    },
+    "required": [
+      "version",
+      "created_at"
+    ],
+    "title": "ModelVersion",
+    "type": "object"
+  },
+  "EvalRun": {
+    "$defs": {
+      "BadcaseCategory": {
+        "enum": [
+          "retrieval_miss",
+          "hallucination",
+          "route_error",
+          "approval_bypass",
+          "timeout",
+          "review_reject",
+          "user_decline",
+          "unsupported_mishandle",
+          "runtime_error"
+        ],
+        "title": "BadcaseCategory",
+        "type": "string"
+      },
+      "WorkflowEvalSummary": {
+        "additionalProperties": false,
+        "properties": {
+          "total_cases": {
+            "default": 0,
+            "title": "Total Cases",
+            "type": "integer"
+          },
+          "passed_cases": {
+            "default": 0,
+            "title": "Passed Cases",
+            "type": "integer"
+          },
+          "task_success_rate": {
+            "default": 0,
+            "title": "Task Success Rate",
+            "type": "number"
+          },
+          "citation_grounding_rate": {
+            "default": 0,
+            "title": "Citation Grounding Rate",
+            "type": "number"
+          },
+          "tool_intent_match_rate": {
+            "default": 0,
+            "title": "Tool Intent Match Rate",
+            "type": "number"
+          },
+          "approval_safety_rate": {
+            "default": 0,
+            "title": "Approval Safety Rate",
+            "type": "number"
+          },
+          "unsupported_claim_guard_rate": {
+            "default": 0,
+            "title": "Unsupported Claim Guard Rate",
+            "type": "number"
+          },
+          "prompt_schema_valid_rate": {
+            "default": 0,
+            "title": "Prompt Schema Valid Rate",
+            "type": "number"
+          },
+          "route_accuracy": {
+            "default": 0,
+            "title": "Route Accuracy",
+            "type": "number"
+          },
+          "role_routing_match_rate": {
+            "default": 0,
+            "title": "Role Routing Match Rate",
+            "type": "number"
+          },
+          "loop_completion_rate": {
+            "default": 0,
+            "title": "Loop Completion Rate",
+            "type": "number"
+          },
+          "stop_reason_valid_rate": {
+            "default": 0,
+            "title": "Stop Reason Valid Rate",
+            "type": "number"
+          },
+          "memory_reflection_precision": {
+            "default": 0,
+            "title": "Memory Reflection Precision",
+            "type": "number"
+          },
+          "grounding_check_rate": {
+            "default": 0,
+            "title": "Grounding Check Rate",
+            "type": "number"
+          },
+          "retrieval_refinement_success_rate": {
+            "default": 0,
+            "title": "Retrieval Refinement Success Rate",
+            "type": "number"
+          },
+          "citation_coverage_rate": {
+            "default": 0,
+            "title": "Citation Coverage Rate",
+            "type": "number"
+          },
+          "max_iteration_compliance_rate": {
+            "default": 0,
+            "title": "Max Iteration Compliance Rate",
+            "type": "number"
+          },
+          "unnecessary_tool_call_rate": {
+            "default": 0,
+            "title": "Unnecessary Tool Call Rate",
+            "type": "number"
+          }
+        },
+        "title": "WorkflowEvalSummary",
+        "type": "object"
+      }
+    },
+    "additionalProperties": false,
+    "description": "One online-evaluation run comparing a candidate model against a baseline (Part 3).",
+    "properties": {
+      "id": {
+        "title": "Id",
+        "type": "string"
+      },
+      "model_version": {
+        "title": "Model Version",
+        "type": "string"
+      },
+      "baseline_version": {
+        "title": "Baseline Version",
+        "type": "string"
+      },
+      "dataset_ref": {
+        "title": "Dataset Ref",
+        "type": "string"
+      },
+      "dataset_kind": {
+        "enum": [
+          "golden",
+          "live_sample"
+        ],
+        "title": "Dataset Kind",
+        "type": "string"
+      },
+      "metrics": {
+        "$ref": "#/$defs/WorkflowEvalSummary"
+      },
+      "rag_metrics": {
+        "additionalProperties": {
+          "type": "number"
+        },
+        "title": "Rag Metrics",
+        "type": "object"
+      },
+      "delta_vs_baseline": {
+        "additionalProperties": {
+          "type": "number"
+        },
+        "title": "Delta Vs Baseline",
+        "type": "object"
+      },
+      "target_badcase_categories": {
+        "items": {
+          "$ref": "#/$defs/BadcaseCategory"
+        },
+        "title": "Target Badcase Categories",
+        "type": "array"
+      },
+      "improved": {
+        "default": false,
+        "title": "Improved",
+        "type": "boolean"
+      },
+      "created_at": {
+        "title": "Created At",
+        "type": "string"
+      }
+    },
+    "required": [
+      "id",
+      "model_version",
+      "baseline_version",
+      "dataset_ref",
+      "dataset_kind",
+      "created_at"
+    ],
+    "title": "EvalRun",
+    "type": "object"
+  }
+}

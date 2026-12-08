@@ -24,8 +24,7 @@ func pythonRuntimeDir() string {
 		return ""
 	}
 	candidates := []string{
-		filepath.Join(repoRoot, "..", "allcallall-agent-runtime-performance"),
-		filepath.Join(repoRoot, "..", "allcallall-agent-runtime"),
+		filepath.Join(repoRoot, "agent-runtime"),
 	}
 	for _, candidate := range candidates {
 		python := filepath.Join(candidate, ".venv", "bin", "python")

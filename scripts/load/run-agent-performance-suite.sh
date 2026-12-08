@@ -197,12 +197,12 @@ fi
 OUTPUT_DIR="$(mktemp -d)"
 trap 'echo "[agent-performance-suite] artifacts in $OUTPUT_DIR"' EXIT
 
-# Record repository SHAs
+# Record repository SHA (single unified monorepo)
 ALLCALLALL_SHA="unknown"
 AGENT_RUNTIME_SHA="unknown"
 if command -v git &>/dev/null; then
   ALLCALLALL_SHA="$(git -C "$REPO_ROOT" rev-parse HEAD 2>/dev/null || echo unknown)"
-  AGENT_RUNTIME_SHA="$(git -C "$REPO_ROOT/../allcallall-agent-runtime" rev-parse HEAD 2>/dev/null || echo unknown)"
+  AGENT_RUNTIME_SHA="$ALLCALLALL_SHA"
 fi
 
 # Record host data

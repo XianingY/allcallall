@@ -4,6 +4,10 @@
 # Backend Go API & workers
 /backend/ @XianingY
 
+# Python Agent/RAG runtime & shared contracts
+/agent-runtime/ @XianingY
+/contracts/ @XianingY
+
 # Clients & shared packages
 /web/ @XianingY
 /mobile/ @XianingY

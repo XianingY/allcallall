@@ -9,6 +9,9 @@
       "version": "24",
       "pnpmVersion": "10.34.9"
     },
+    "ghcr.io/devcontainers/features/python:1": {
+      "version": "3.12"
+    },
     "ghcr.io/devcontainers/features/kubectl-helm-minikube:1": {
       "version": "none",
       "helm": "latest",
@@ -16,11 +19,13 @@
     },
     "ghcr.io/devcontainers/features/docker-outside-of-docker:1": {}
   },
-  "postCreateCommand": "pnpm install --frozen-lockfile && cd backend && go mod download",
+  "postCreateCommand": "pip install --user uv && make setup",
   "customizations": {
     "vscode": {
       "extensions": [
         "golang.go",
+        "ms-python.python",
+        "charliermarsh.ruff",
         "dbaeumer.vscode-eslint",
         "bradlc.vscode-tailwindcss",
         "redhat.vscode-yaml",

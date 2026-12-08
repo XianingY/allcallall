@@ -311,14 +311,9 @@ export async function runAgentBenchmark(options = {}) {
 
   const runId = makeRunId();
 
-  // Capture repository SHAs
+  // Capture repository SHA (Go backend and Python agent-runtime live in one repo)
   const allcallallSha = gitSha(process.cwd());
-  let agentRuntimeSha = "unknown";
-  try {
-    agentRuntimeSha = gitSha("../allcallall-agent-runtime");
-  } catch {
-    // sibling repo not checked out
-  }
+  const agentRuntimeSha = allcallallSha;
 
   // Capture pre-benchmark metrics
   const metricsBefore = await fetchMetrics(metricsUrl);

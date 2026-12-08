@@ -4,7 +4,7 @@ This document describes the end-to-end execution, checkpointing, and human-in-th
 
 ## Architecture Overview
 
-AllCallAll uses **Go/MySQL** as the source of truth for business state, permissions, approvals, and audit records, **Python/LangGraph** (in the sibling `allcallall-agent-runtime` repository) as the source of truth for graph execution and checkpoints, and the **Go Tool Gateway** as the sole execution boundary for external tools. Read-only tools execute automatically, while write tools pause for human approval and resume atomically from a versioned checkpoint.
+AllCallAll uses **Go/MySQL** as the source of truth for business state, permissions, approvals, and audit records, **Python/LangGraph** (in the in-repo `agent-runtime/` workspace) as the source of truth for graph execution and checkpoints, and the **Go Tool Gateway** as the sole execution boundary for external tools. Read-only tools execute automatically, while write tools pause for human approval and resume atomically from a versioned checkpoint.
 
 ```mermaid
 flowchart LR
@@ -29,8 +29,8 @@ flowchart LR
 | --- | ---: | --- |
 | Web (`web/`) | `5173` (dev) / `80`/`443` | MCP installation management, tool catalog, Agent Lab, approvals, and trace viewer |
 | Go API (`backend/`) | `8080` | Authentication, organization RBAC, business state, approvals, audit logs, tool gateway, outbox |
-| Agent Runtime (`../allcallall-agent-runtime`) | `8090` | LangGraph graph execution, provider adapters, checkpoint reads/writes, interrupt/resume |
-| RAG Runtime (`../allcallall-agent-runtime`) | `8091` | Bounded retrieval, source filtering, citation grounding, RAG metrics |
+| Agent Runtime (`agent-runtime/services/agent-runtime`) | `8090` | LangGraph graph execution, provider adapters, checkpoint reads/writes, interrupt/resume |
+| RAG Runtime (`agent-runtime/services/rag-runtime`) | `8091` | Bounded retrieval, source filtering, citation grounding, RAG metrics |
 | Sandbox Control Plane | `8092` | Installation validation, capability verification, Runner dispatch, durable execution receipts |
 | Sandbox Runner | `8093` | TLS/SSRF enforcement, one-shot secret unwrapping, isolated MCP tool execution |
 | Elasticsearch | `9200` | IK analyzer and `allcallall_context_chunks` search read model |

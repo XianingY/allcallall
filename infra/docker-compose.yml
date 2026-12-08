@@ -117,7 +117,7 @@ services:
 
   agent-runtime:
     build:
-      context: ../../allcallall-agent-runtime
+      context: ../agent-runtime
       dockerfile: services/agent-runtime/Dockerfile
     image: ${PY_AGENT_RUNTIME_IMAGE:-allcallall-agent-runtime:local}
     environment:
@@ -163,8 +163,8 @@ services:
 
   sandbox-runner:
     build:
-      context: ../../allcallall-agent-runtime/services/sandbox-runner
-      dockerfile: Dockerfile
+      context: ../agent-runtime
+      dockerfile: services/sandbox-runner/Dockerfile
     environment:
       OPENBAO_ADDR: http://openbao:8200
       SANDBOX_ALLOW_STDIO: "0"
@@ -211,7 +211,7 @@ services:
 
   rag-runtime:
     build:
-      context: ../../allcallall-agent-runtime
+      context: ../agent-runtime
       dockerfile: services/rag-runtime/Dockerfile
     image: ${PY_RAG_RUNTIME_IMAGE:-allcallall-rag-runtime:local}
     environment:

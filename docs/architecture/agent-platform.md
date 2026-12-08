@@ -51,5 +51,5 @@ or model failures do not transfer product-write authority to Python.
 
 - [System Overview](system-overview.md)
 - [Workers and Processes](workers.md)
-- [Python runtime documentation](https://github.com/XianingY/allcallall-agent-runtime/blob/main/docs/README.md)
+- [Python runtime overview](../agent-runtime/architecture/overview.md)
 - [Message privacy and compliance](../reference/security/privacy-and-compliance.md)

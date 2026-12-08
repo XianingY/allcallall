@@ -216,6 +216,8 @@ output/playwright/
 # ============================
 # Runtime Artifacts & Evals
 # ============================
+agent-runtime/evals/
+agent-runtime/services/*/evals/reports/
 backend/internal/collaboration/recordings/
 backend/cmd/agent-eval/*.json
 backend/cmd/agent-eval/*.csv

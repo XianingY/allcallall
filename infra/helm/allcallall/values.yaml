@@ -13,11 +13,11 @@ images:
     tag: v0.3.0
     pullPolicy: IfNotPresent
   agentRuntime:
-    repository: ghcr.io/xianingy/allcallall-agent-runtime/agent-runtime
+    repository: ghcr.io/xianingy/allcallall/agent-runtime
     tag: v0.3.0
     pullPolicy: IfNotPresent
   ragRuntime:
-    repository: ghcr.io/xianingy/allcallall-agent-runtime/rag-runtime
+    repository: ghcr.io/xianingy/allcallall/rag-runtime
     tag: v0.3.0
     pullPolicy: IfNotPresent
   sandboxControlPlane:
@@ -25,7 +25,7 @@ images:
     tag: v0.3.0
     pullPolicy: IfNotPresent
   sandboxRunner:
-    repository: ghcr.io/xianingy/allcallall-agent-runtime/sandbox-runner
+    repository: ghcr.io/xianingy/allcallall/sandbox-runner
     tag: v0.3.0
     pullPolicy: IfNotPresent
   sandboxSupervisor:

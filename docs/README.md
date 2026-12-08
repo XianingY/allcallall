@@ -86,10 +86,25 @@ below. Contributor workflow and project policies live in
 - [Mobile Scripts](../mobile/scripts/README.md)
 - [Desktop README](../desktop/README.md)
 
-## Runtime Repository
+## Agent Runtime (Python)
 
-The Python Agent/RAG runtime is maintained in the sibling
-[`allcallall-agent-runtime`](https://github.com/XianingY/allcallall-agent-runtime)
-repository. It owns orchestration, retrieval, reranking, grounding, citations,
-tool proposals, and evaluation. Its own `docs/README.md` is the canonical runtime
-documentation index.
+The Python Agent/RAG runtime workspace lives in-repo under [`agent-runtime/`](../agent-runtime/README.md). It owns LangGraph orchestration, retrieval planning, reranking, grounding, citations, tool proposals, sandbox runner execution, and evaluation.
+
+- [Agent Runtime Overview](../agent-runtime/README.md)
+- [Runtime Quick Start](agent-runtime/getting-started/quick-start.md)
+- [Runtime Architecture Overview](agent-runtime/architecture/overview.md)
+- [Harness Architecture](agent-runtime/architecture/harness.md)
+- [Loop Engineering](agent-runtime/architecture/loop-engineering.md)
+- [Two-Tier CheckAgent Loop](agent-runtime/architecture/check-agents.md)
+- [Context Compression](agent-runtime/architecture/context-compression.md)
+- [Skill Registry](agent-runtime/architecture/skill-registry.md)
+- [MCP Tools and Async Queue](agent-runtime/architecture/mcp-tools-async-queue.md)
+- [AllCallAll Integration](agent-runtime/guides/allcallall-integration.md)
+- [Runtime Configuration Reference](agent-runtime/reference/configuration.md)
+- [Tool Bridge Protocol](agent-runtime/reference/tool-bridge-protocol.md)
+- [Evaluation Methodology](agent-runtime/evaluation/methodology.md)
+- [Engineering Harness](agent-runtime/evaluation/engineering-harness.md)
+- [Badcase, SFT, and Online Evaluation](agent-runtime/evaluation/badcase-sft-online-eval.md)
+- [Agent Runtime Service README](../agent-runtime/services/agent-runtime/README.md)
+- [RAG Runtime Service README](../agent-runtime/services/rag-runtime/README.md)
+- [Reference MCP Service README](../agent-runtime/services/reference-mcp/README.md)

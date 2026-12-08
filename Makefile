@@ -2,17 +2,15 @@
 # Common commands for development
 
 PYTHON ?= python3
-# CI checks the runtime out inside this repository; developers use a sibling.
-AGENT_RUNTIME_DIR ?= $(firstword $(wildcard allcallall-agent-runtime ../allcallall-agent-runtime))
+AGENT_RUNTIME_DIR ?= agent-runtime
 AGENT_RUNTIME_ABS_DIR = $(abspath $(AGENT_RUNTIME_DIR))
 RUNTIME_VENV_PYTHON = $(if $(wildcard $(AGENT_RUNTIME_DIR)/.venv/bin/python),$(AGENT_RUNTIME_ABS_DIR)/.venv/bin/python,$(PYTHON))
-# The runtime repo's `make install-dev` maintains a single root .venv and
-# installs every service into it. Per-service venvs are legacy artifacts that
-# can shadow the root venv with stale dependencies, so prefer the root venv.
+# `make -C agent-runtime install-dev` maintains a single agent-runtime/.venv
+# with every Python workspace service and shared package installed.
 AGENT_RUNTIME_PYTHON ?= $(RUNTIME_VENV_PYTHON)
 RAG_RUNTIME_PYTHON ?= $(RUNTIME_VENV_PYTHON)
 
-.PHONY: help setup install-hooks build-android build-android-release build-ios clean clean-android test test-backend run-backend run-api run-agent-runtime run-rag-runtime run-user-service run-agent-worker run-outbox-worker run-data-worker run-search-worker run-cleanup-worker beta-seed dev-android dev-ios fmt lint verify verify-full bench bench-save bench-compare dashboard-bench agent-runtime-test python-agent-eval python-rag-eval agent-eval rag-eval rerank-eval workflow-eval task-eval mcp-tool-server realtime-replay-bench chat-ws-replay-bench web-contract-check web-performance-check agent-performance-suite helm-check release-check release-stamp
+.PHONY: help setup install-hooks build-android build-android-release build-ios clean clean-android test test-backend contracts contracts-check python-test python-lint python-typecheck python-lock-check run-backend run-api run-agent-runtime run-rag-runtime run-user-service run-agent-worker run-outbox-worker run-data-worker run-search-worker run-cleanup-worker beta-seed dev-android dev-ios fmt lint verify verify-full bench bench-save bench-compare dashboard-bench agent-runtime-test python-agent-eval python-rag-eval agent-eval rag-eval rerank-eval workflow-eval task-eval mcp-tool-server realtime-replay-bench chat-ws-replay-bench web-contract-check web-performance-check agent-performance-suite helm-check release-check release-stamp
 
 # Default target
 help:
@@ -70,9 +68,10 @@ help:
 # ===========================
 
 setup:
-	@echo "Installing workspace dependencies via pnpm..."
+	@echo "Installing workspace dependencies via pnpm, Go, and Python uv/venv..."
 	pnpm install --frozen-lockfile
 	cd backend && go mod download
+	$(MAKE) -C $(AGENT_RUNTIME_DIR) install-dev
 	@echo "Setup complete!"
 
 install-hooks:
@@ -113,11 +112,11 @@ run-api:
 	cd backend && EMBEDDED_WORKERS=$${EMBEDDED_WORKERS:-1} go run ./cmd/server
 
 run-agent-runtime:
-	@echo "Starting Python LangGraph Agent Runtime (standalone repo)..."
+	@echo "Starting Python LangGraph Agent Runtime..."
 	cd "$(AGENT_RUNTIME_DIR)/services/agent-runtime" && $(AGENT_RUNTIME_PYTHON) -m uvicorn allcallall_agent_runtime.main:app --reload --port $${PY_AGENT_RUNTIME_PORT:-8090}
 
 run-rag-runtime:
-	@echo "Starting Python RAG Runtime (standalone repo)..."
+	@echo "Starting Python RAG Runtime..."
 	cd "$(AGENT_RUNTIME_DIR)/services/rag-runtime" && $(RAG_RUNTIME_PYTHON) -m uvicorn allcallall_rag_runtime.main:app --reload --port $${PY_RAG_RUNTIME_PORT:-8091}
 
 run-user-service:
@@ -171,9 +170,28 @@ clean-android:
 test:
 	@echo "Running tests..."
 	cd backend && go test ./...
+	$(MAKE) -C $(AGENT_RUNTIME_DIR) test
 	pnpm --filter allcallall-web test
 	pnpm --filter allcallall-mobile test
 	pnpm --filter allcallall-desktop run check
+
+contracts:
+	$(MAKE) -C $(AGENT_RUNTIME_DIR) contracts
+
+contracts-check:
+	$(MAKE) -C $(AGENT_RUNTIME_DIR) contracts-check
+
+python-test:
+	$(MAKE) -C $(AGENT_RUNTIME_DIR) test
+
+python-lint:
+	$(MAKE) -C $(AGENT_RUNTIME_DIR) lint
+
+python-typecheck:
+	$(MAKE) -C $(AGENT_RUNTIME_DIR) typecheck
+
+python-lock-check:
+	$(MAKE) -C $(AGENT_RUNTIME_DIR) lock-check
 	pnpm --filter allcallall-desktop run lint
 
 test-backend:
@@ -259,10 +277,8 @@ task-eval:
 	cd backend && GOCACHE=$${GOCACHE:-/tmp/allcallall-go-cache} go run ./cmd/allcallallctl task-eval -runtime $${AGENT_RUNTIME:-go} -fixture ./internal/agent/testdata/task_eval_cases.json
 
 agent-runtime-test:
-	@echo "Running Python Agent Runtime tests..."
-	cd "$(AGENT_RUNTIME_DIR)/services/agent-runtime" && $(AGENT_RUNTIME_PYTHON) -m pytest -p no:langsmith
-	cd "$(AGENT_RUNTIME_DIR)/services/agent-runtime" && $(AGENT_RUNTIME_PYTHON) -m ruff check .
-	cd "$(AGENT_RUNTIME_DIR)/services/agent-runtime" && $(AGENT_RUNTIME_PYTHON) -m mypy .
+	@echo "Running Python Agent/RAG/Sandbox runtime tests, lint, typecheck, and contracts check..."
+	$(MAKE) -C $(AGENT_RUNTIME_DIR) test lint typecheck contracts-check
 
 python-agent-eval:
 	@echo "Running Python LangGraph Agent Runtime eval..."
@@ -300,27 +316,18 @@ web-performance-check:
 	pnpm --filter allcallall-web run build && pnpm --filter allcallall-web run bundle:budget
 
 verify:
-	@echo "Running verification suite (backend tests + typechecks)..."
-	@echo "NOTE: this does NOT run lint, the web/mobile test suites, or the"
-	@echo "      Python runtime tests. Use 'make verify-full' before declaring"
-	@echo "      a change ready - see AGENTS.md."
+	@echo "Running verification suite (backend tests + typechecks + Python runtime tests)..."
+	@echo "NOTE: this does NOT run lint or the web/mobile test suites. Use"
+	@echo "      'make verify-full' before declaring a change ready - see AGENTS.md."
 	pnpm run deps:patch-check
 	cd backend && go test ./...
 	pnpm --filter allcallall-web run typecheck
 	pnpm --filter allcallall-mobile run typecheck
-	@if [ -d "$(AGENT_RUNTIME_DIR)" ]; then \
-		cd "$(AGENT_RUNTIME_DIR)/services/agent-runtime" && $(AGENT_RUNTIME_PYTHON) -m pytest -p no:langsmith; \
-		cd "$(AGENT_RUNTIME_ABS_DIR)/services/rag-runtime" && $(RAG_RUNTIME_PYTHON) -m pytest -p no:langsmith; \
-	else \
-		echo "NOTICE: allcallall-agent-runtime is not checked out, so the Python"; \
-		echo "        runtime tests did NOT run. An all-green 'make verify' here"; \
-		echo "        is not a pass. Clone it as a sibling directory (AGENTS.md),"; \
-		echo "        or run 'make verify-full', which fails on the missing repo."; \
-	fi
+	$(MAKE) -C $(AGENT_RUNTIME_DIR) test contracts-check
 
 # verify-full is what "ready to merge" should mean: build, vet, the pagination
 # gate, every test suite, lint on all clients, and the Python runtime
-# tests - with no silent skips.
+# tests/lint/typecheck/contracts - with no silent skips.
 verify-full:
 	@echo "Running the FULL verification suite..."
 	pnpm run deps:patch-check
@@ -337,24 +344,14 @@ verify-full:
 	pnpm --filter allcallall-mobile test
 	pnpm --filter allcallall-desktop run check
 	pnpm --filter allcallall-desktop run lint
-	@if [ ! -d "$(AGENT_RUNTIME_DIR)" ]; then \
-		echo "ERROR: allcallall-agent-runtime is required for verify-full."; \
-		echo "       Clone it as a sibling directory (see AGENTS.md)."; \
+	@if [ ! -x "$(AGENT_RUNTIME_DIR)/.venv/bin/python" ]; then \
+		echo "ERROR: $(AGENT_RUNTIME_DIR)/.venv is missing. Run 'make -C $(AGENT_RUNTIME_DIR) install-dev' and retry."; \
 		exit 1; \
 	fi
-	@echo "Checking Python runtime dev dependencies (pytest collection dry-run)..."
-	@cd "$(AGENT_RUNTIME_DIR)/services/agent-runtime" && $(AGENT_RUNTIME_PYTHON) -m pytest --collect-only -q >/dev/null 2>&1 || { \
-		echo "ERROR: agent-runtime dev dependencies are missing or broken."; \
-		echo "       Run 'make install-dev' in $(AGENT_RUNTIME_ABS_DIR) and retry."; \
-		exit 1; \
-	}
-	@cd "$(AGENT_RUNTIME_ABS_DIR)/services/rag-runtime" && $(RAG_RUNTIME_PYTHON) -m pytest --collect-only -q >/dev/null 2>&1 || { \
-		echo "ERROR: rag-runtime dev dependencies are missing or broken."; \
-		echo "       Run 'make install-dev' in $(AGENT_RUNTIME_ABS_DIR) and retry."; \
-		exit 1; \
-	}
-	cd "$(AGENT_RUNTIME_DIR)/services/agent-runtime" && $(AGENT_RUNTIME_PYTHON) -m pytest -p no:langsmith
-	cd "$(AGENT_RUNTIME_ABS_DIR)/services/rag-runtime" && $(RAG_RUNTIME_PYTHON) -m pytest -p no:langsmith
+	$(MAKE) -C $(AGENT_RUNTIME_DIR) test lint typecheck contracts-check
+	@if command -v uv >/dev/null 2>&1; then \
+		$(MAKE) -C $(AGENT_RUNTIME_DIR) lock-check; \
+	fi
 	@echo "verify-full passed."
 
 # release-check is the gate for cutting a tag: everything verify-full covers,
@@ -391,10 +388,11 @@ fmt:
 	cd backend && gofmt -w .
 
 lint:
-	@echo "Vetting backend, running backend linters, and linting web + mobile + desktop..."
+	@echo "Vetting backend, running backend/Python linters, and linting web + mobile + desktop..."
 	cd backend && go vet ./...
 	cd backend && go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.14.0 run
 	cd backend && go run ./cmd/check-unbounded-find
+	$(MAKE) -C $(AGENT_RUNTIME_DIR) lint
 	pnpm --filter allcallall-web run lint
 	pnpm --filter allcallall-mobile run lint
 	pnpm --filter allcallall-desktop run lint

@@ -1,52 +1,29 @@
-# Cross-Repository Contract Governance
+# Runtime Contract Governance
 
-This directory and the standalone
-[`allcallall-agent-runtime`](https://github.com/XianingY/allcallall-agent-runtime)
-repository together define the API boundary between the **Go backend**
-(product source of truth) and the **Python Agent/RAG runtimes**.
+This directory contains the authoritative JSON Schemas and golden fixtures defining the HTTP API boundary between the **Go backend** (`backend/`) and the **Python Agent/RAG runtimes** (`agent-runtime/`).
 
-## Source of truth
+## Layout
 
-The authoritative contract artifacts live in the standalone repository:
+- `contracts/schemas/agent-runtime.schema.json` — generated JSON Schemas for the Agent Runtime HTTP API.
+- `contracts/schemas/rag-runtime.schema.json` — generated JSON Schemas for the RAG Runtime HTTP API.
+- `contracts/fixtures/*.json` — golden request/response fixtures used by contract and evaluation checks.
 
-- `allcallall-agent-runtime/contracts/schemas/*.schema.json` — JSON Schemas for
-  the HTTP API boundary (agent run request/response, RAG retrieval request/response).
-- `allcallall-agent-runtime/contracts/fixtures/*.json` — golden request/response
-  fixtures used by the runtime's own contract checks (`make contracts-check`).
-- `allcallall-agent-runtime/contracts/README.md` — runtime-side contract notes.
+## Commands
 
-This main repository does **not** duplicate JSON Schemas or fixtures locally;
-treat the standalone `allcallall-agent-runtime` repository as the single
-canonical source of truth.
+Regenerate schemas from the Pydantic models in `agent-runtime/`:
 
-## Governance rule
+```bash
+make contracts
+```
 
-1. Any change to the Go ↔ Python runtime HTTP API boundary MUST update the JSON
-   Schemas in `allcallall-agent-runtime/contracts/schemas/` first.
-2. The Go backend MUST stay wire-compatible with those schemas; the Python
-   runtimes validate outbound/inbound payloads against them (`make contracts-check`).
-3. The in-tree `agent-runtime/`, `rag-runtime/`, `shared/`, `sandbox-runner/`,
-   and `interview-mcp/` Python directories and legacy fixtures were **removed**
-   from this main repository. The deployed runtime is built exclusively from the
-   standalone repository, checked out as a sibling `allcallall-agent-runtime/`
-   during local development (`make run-agent-runtime`, `make interview-up`) and
-   in CI (`platform-ci.yml`).
+Verify committed schemas are up to date:
 
-## Why two repos
+```bash
+make contracts-check
+```
 
-Python owns agent orchestration, LangGraph workflows, bounded ReAct loops,
-prompt/provider adapters, Agentic RAG, rerank, grounding, traces, citations,
-tool proposals, and deterministic eval. Go owns users, organizations,
-conversations, meetings, transcripts, permissions, approvals, audit logs, and
-write execution. Splitting the runtime into its own repository keeps the Python
-release cadence independent of the Go monorepo and avoids a large, rarely-built
-Python subtree in the main repository.
+## Governance Rules
 
-## Note for contributors (this repository)
-
-- The **authoritative** JSON Schemas and golden fixtures are generated and validated in
-  the standalone sibling repository `allcallall-agent-runtime` (checked out at
-  `../allcallall-agent-runtime`) via `make contracts-check`.
-- Go ↔ Python wire-contract consistency is guarded by that repository's CI
-  (`platform-ci.yml`). Any change to the runtime HTTP API boundary must update the
-  schemas there first; the Go backend must stay compatible.
+1. Any change to the Go ↔ Python runtime HTTP API boundary must update the Pydantic models in `agent-runtime/` and regenerate `contracts/schemas/*.schema.json` via `make contracts`.
+2. Both `backend/` and `agent-runtime/` must remain wire-compatible with the committed schemas; `platform-ci.yml` enforces `make contracts-check` on every pull request and push.
+3. Update `contracts.sha256` in `release/manifest.yaml` whenever schemas change and verify with `make release-check`.

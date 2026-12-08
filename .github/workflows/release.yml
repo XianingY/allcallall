@@ -1,10 +1,10 @@
 name: Release Images
 
-# CD closure for the main repo. Triggered only on semantic version tags
-# (v*.*.*), it builds the main-repo images with buildx, scans them with Trivy
-# (HIGH,CRITICAL -> fail the job), then pushes the versioned tag to ghcr.io.
-# Images that live in the sibling allcallall-agent-runtime repo are published
-# by that repo's own publish.yml workflow.
+# CD closure for the unified AllCallAll monorepo. Triggered only on semantic
+# version tags (v*.*.*), it builds all Go, Python, Elasticsearch, and Web
+# images with buildx, scans them with Trivy (HIGH,CRITICAL -> fail the job),
+# generates SBOMs, pushes to ghcr.io/xianingy/allcallall/*, and cosign-signs
+# each digest.
 on:
   push:
     tags:
@@ -53,6 +53,15 @@ jobs:
           - name: elasticsearch-ik
             context: infra/elasticsearch
             dockerfile: infra/elasticsearch/Dockerfile
+          - name: agent-runtime
+            context: agent-runtime
+            dockerfile: agent-runtime/services/agent-runtime/Dockerfile
+          - name: rag-runtime
+            context: agent-runtime
+            dockerfile: agent-runtime/services/rag-runtime/Dockerfile
+          - name: sandbox-runner
+            context: agent-runtime
+            dockerfile: agent-runtime/services/sandbox-runner/Dockerfile
           - name: web
             context: .
             dockerfile: infra/Dockerfile.web

@@ -1,114 +1,78 @@
 # FAQ
 
 Frequently asked questions for AllCallAll development. If an answer conflicts
-with current code, prefer the root `README.md`, `backend/README.md`, and
-`docs/README.md`.
+with current code, prefer the root `README.md`, `AGENTS.md`, `backend/README.md`,
+and `docs/README.md`.
 
-## Repository layout
+## Repository Layout
 
-### Why are there two repositories?
+### How is the monorepo organized?
 
-AllCallAll is one system split across two git repositories:
+AllCallAll is a single unified monorepo containing:
 
-- `AllCallAll` (this repo) — Go backend, React web, Expo mobile, Electron
-  desktop, infra.
-- `allcallall-agent-runtime` — standalone Python Agent + RAG runtime
-  (FastAPI + LangGraph), intentionally separated from the Go backend.
+- `backend/` — Go API, workers, and Sandbox Control Plane/Supervisor (authoritative product data and writes).
+- `agent-runtime/` — Python FastAPI + LangGraph Agent Runtime, RAG Runtime, Sandbox Runner, Reference MCP, shared models, and SDK (`uv.lock` workspace).
+- `contracts/` — Authoritative JSON Schemas and golden fixtures for the Go ↔ Python HTTP boundary.
+- `web/`, `mobile/`, `desktop/`, `packages/` — React Web, Expo Mobile, Electron Desktop, and shared TypeScript packages (`pnpm-lock.yaml`).
+- `infra/` — Docker Compose, Nginx, observability, and Kubernetes Helm chart.
 
-They communicate over HTTP (Tool Bridge, shared
-`AGENT_RUNTIME_TOOL_BRIDGE_TOKEN`). Write operations are proposal-only in
-Python; the Go backend approves and executes them.
+Go and Python still maintain a strict runtime boundary over HTTP (Tool Bridge, shared `AGENT_RUNTIME_TOOL_TOKEN`): write operations remain proposal-only in Python and are approved and executed exclusively by Go.
 
-### Where did the in-repo Python directories go?
+## Local Development
 
-`agent-runtime/`, `rag-runtime/`, `shared/`, `sandbox-runner/`, and
-`interview-mcp/` were removed from this repository on 2026-07-22 after being
-migrated to `allcallall-agent-runtime`. See `contracts/README.md` for the
-authoritative boundary description.
+### How do I install dependencies and start locally?
 
-### Where must the runtime repo be checked out?
+See [Quick Start](../getting-started/quick-start.md) for the full flow. Short version from the repository root:
 
-As a sibling directory: `../allcallall-agent-runtime`. The Makefile targets
-(`make run-agent-runtime`, `make interview-up`), docker-compose build
-contexts, and CI checkouts all depend on this layout.
+```bash
+make setup
+./scripts/development/start-services.sh
+```
 
-## Local development
-
-### How do I start everything locally?
-
-See [Quick Start](../getting-started/quick-start.md) for the full flow. Short
-version: `make dev-up` style compose targets in the root `Makefile`, backend
-via `cd backend && go run ./cmd/server`, web via `cd web && npm run dev`.
+Then start the Go API (`cd backend && CONFIG_PATH=./configs/config.yaml go run ./cmd/server`), Web (`pnpm --filter allcallall-web run dev`), and optionally the Python runtimes (`make run-agent-runtime` and `make run-rag-runtime`).
 
 ### How do I run the test suites?
 
-- Backend: `cd backend && go build ./... && go test ./...`
-- Web: `cd web && npx vitest run` (add `--coverage` for coverage; thresholds
-  in `web/vite.config.ts` are a non-regression floor)
-- Mobile: `cd mobile && npx tsc --noEmit` (type check; `npm run test:unit`
-  runs an explicitly enumerated file list — new tests must be added to that
-  script manually)
-- Agent runtime (sibling repo): `make lint typecheck test contracts-check
-  agent-eval rag-eval`
+- Full merge gate: `make verify-full`
+- Backend: `cd backend && go build ./... && go test -race ./...`
+- Python runtime: `make -C agent-runtime verify` (pytest across all 6 workspace packages, ruff, mypy strict, `contracts-check`, deterministic evals)
+- Web: `pnpm --filter allcallall-web run typecheck && pnpm --filter allcallall-web run lint && pnpm --filter allcallall-web run test:coverage`
+- Mobile: `pnpm --filter allcallall-mobile run typecheck && pnpm --filter allcallall-mobile run lint && pnpm --filter allcallall-mobile test`
+- Desktop: `pnpm --filter allcallall-desktop run check && pnpm --filter allcallall-desktop run lint`
 
 ### Git push fails over HTTPS — what now?
 
-Both repositories must be pushed over SSH
-(`git@github.com:XianingY/AllCallAll`,
-`git@github.com:XianingY/allcallall-agent-runtime`); HTTPS pushes hit SSL
-errors in this environment.
+Push over SSH (`git@github.com:XianingY/allcallall.git`).
 
 ## CI/CD
 
 ### Which workflows run on this repo?
 
-- `ci.yml` — main pipeline: backend + integration + web + mobile + desktop + e2e
-- `backend-ci.yml` — backend tests, `go vet`, coverage artifact
-- `ci.yml` also runs web `test:coverage` (with a threshold gate) and mobile `test:unit` — the old `frontend-ci.yml` was merged into it
-- `platform-ci.yml` — Python runtime jobs (checked out from
-  `allcallall-agent-runtime`), sandbox-go, helm, image scans
+- `ci.yml` — Backend (with `-race`), Mobile (`test:runners`, `deps:patch-check`, `pnpm audit`), Web (`contract:check`, `test:coverage`, bundle budget, E2E), Desktop (`check`, `lint`, build).
+- `platform-ci.yml` — In-repo Python workspace (`uv lock --check`, `contracts-check`, pytest/ruff/mypy, evals), MySQL checkpoint/idempotency contract, Sandbox Go + Go/Python supervisor contract, OpenAPI drift, Helm/kubeconform validation, and image build/smoke/Trivy scans.
+- `release.yml` — Triggered on `v*.*.*` tags to build, scan, SBOM, push, and cosign-sign all 8 container images under `ghcr.io/xianingy/allcallall/*`.
 
-### Why is ruff pinned in the runtime repo?
-
-`ruff>=0.15,<0.16` is pinned across all runtime pyproject files because a
-floating range once pulled a new ruff release whose added rules broke CI with
-93 new findings unrelated to the change under test.
-
-## Security / configuration
+## Security and Configuration
 
 ### Is the support API open by default?
 
-No. `SUPPORT_INTERNAL_ONLY` is fail-closed: unless explicitly set to
-`false`/`off`/`0`/`no`, the internal support API only accepts requests from
-internal networks (403 `SUPPORT_NETWORK_FORBIDDEN` otherwise).
+No. `SUPPORT_INTERNAL_ONLY` is fail-closed: unless explicitly disabled, the internal support API only accepts requests from internal networks (`403 SUPPORT_NETWORK_FORBIDDEN` otherwise), and public Nginx blocks `/api/v1/internal/`.
 
 ### Is there global rate limiting?
 
-Yes. `GlobalRateLimit` middleware applies per-client-IP coarse limiting to
-all endpoints except `/health` (`GLOBAL_RATE_LIMIT`, default 600 per
-`GLOBAL_RATE_WINDOW`, default 1m). It fails open if Redis is unhealthy.
+Yes. `GlobalRateLimit` middleware applies per-client-IP coarse limiting to all endpoints except `/health` (`GLOBAL_RATE_LIMIT`, default 600 per `GLOBAL_RATE_WINDOW`, default 1m). It fails open if Redis is unhealthy.
 
 ### Where are mobile E2EE keys stored?
 
-In the platform Keychain (native targets). Web targets use ephemeral
-`sessionStorage` only. Identity keys are never written to plaintext
-`AsyncStorage`; a one-time migration moved legacy copies into the Keychain.
+In the platform Keychain/Keystore (native targets, with hardware-backed keystore preferred and software keystore fallback). Web targets use ephemeral `sessionStorage` only. Identity keys are never written to plaintext `AsyncStorage` or `localStorage`.
 
 ### Where is the full environment variable reference?
 
-- Backend / web / mobile / infra: [Configuration](../reference/configuration/runtime.md)
-- Python runtime: `allcallall-agent-runtime/docs/configuration.md`
+- Backend / web / mobile / infra: [Runtime Configuration](../reference/configuration/runtime.md)
+- Python runtime (`PY_AGENT_*` / `PY_RAG_*`): [Agent Runtime Configuration](../agent-runtime/reference/configuration.md)
 
 ## Documentation
 
 ### Where is the documentation index?
 
-- Cross-repo master index: root [`INDEX.md`](../../INDEX.md)
-- This repo's maintained doc set: [`docs/README.md`](../README.md)
-- Runtime repo index: `allcallall-agent-runtime/INDEX.md`
-
-### Which docs are machine-generated?
-
-`docs/archive/reports/generated-*` directories (and
-`docs/generated-ai-agent-portfolio-eval/` in the runtime repo). Regenerate
-them with the corresponding `make` targets; do not edit by hand.
+The canonical documentation index for the entire unified repository is [docs/README.md](../README.md) (with root [INDEX.md](../../INDEX.md) kept as a compatibility pointer).

@@ -92,30 +92,19 @@ check_client mobile-version-code "$(node -p "require('./mobile/app.json').expo.a
 check_client mobile-package "$(node -p "require('./mobile/package.json').version")" "$(manifest_client mobile_package '')"
 check_client desktop "$(node -p "require('./desktop/package.json').version")" "$(manifest_client desktop '')"
 
-# 4. Runtime repo pin and contract hash, when the runtime repo is checked out
-#    (sibling or in-tree, matching the Makefile lookup order).
-runtime_dir="$(for d in allcallall-agent-runtime ../allcallall-agent-runtime; do [[ -d "$d" ]] && { echo "$d"; break; }; done || true)"
-if [[ -n "$runtime_dir" ]]; then
-  pinned_sha="$(awk '/^  allcallall-agent-runtime:/{f=1;next} f&&/^    sha:/{print $2;exit}' "$manifest")"
-  head_sha="$(git -C "$runtime_dir" rev-parse HEAD)"
-  if [[ "$head_sha" != "$pinned_sha" ]]; then
-    fail "runtime repo at $runtime_dir is $head_sha but manifest pins $pinned_sha"
+# 4. Authoritative JSON Schema contract hash (in-repo contracts/schemas).
+contract_hash="$(awk '/^contracts:/{f=1;next} f&&/^  sha256:/{print $2;exit}' "$manifest")"
+if [[ ! -d "contracts/schemas" ]]; then
+  fail "contracts/schemas directory is missing"
+else
+  if command -v sha256sum >/dev/null 2>&1; then
+    actual_hash="$(cd "contracts/schemas" && { for f in $(ls *.json | sort); do cat "$f"; printf '\n'; done; } | sha256sum | awk '{print $1}')"
+  else
+    actual_hash="$(cd "contracts/schemas" && { for f in $(ls *.json | sort); do cat "$f"; printf '\n'; done; } | shasum -a 256 | awk '{print $1}')"
   fi
-
-  contract_hash="$(awk '/^contracts:/{f=1;next} f&&/^  sha256:/{print $2;exit}' "$manifest")"
-  actual_hash="$(cd "$runtime_dir/contracts/schemas" && { for f in $(ls *.json | sort); do cat "$f"; printf '\n'; done; } | sha256sum | awk '{print $1}')"
   if [[ "$actual_hash" != "$contract_hash" ]]; then
     fail "contract hash is $actual_hash but manifest pins $contract_hash"
   fi
-
-  runtime_tag="$(awk '/^  allcallall-agent-runtime:/{f=1;next} f&&/^    tag:/{print $2;exit}' "$manifest")"
-  if git -C "$runtime_dir" tag --list "$runtime_tag" | grep -q .; then
-    echo "OK: runtime tag $runtime_tag exists"
-  else
-    echo "NOTICE: runtime tag $runtime_tag does not exist yet; expected before tagging."
-  fi
-else
-  echo "NOTICE: runtime repo not checked out; skipping pin and contract hash checks."
 fi
 
 if [[ "$failures" -gt 0 ]]; then

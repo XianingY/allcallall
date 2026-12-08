@@ -11,9 +11,7 @@ AllCallAll 是一个开源的实时协作与 AI Agent 平台，将团队会话�
 - `web/` 是 React + Vite 的生产 Web 客户端。
 - `mobile/` 是 Expo Android/iOS 原生客户端。
 - `desktop/` 是围绕 Web 客户端构建的轻量 Electron 外壳。
-- 独立的
-  [`allcallall-agent-runtime`](https://github.com/XianingY/allcallall-agent-runtime)
-  仓库负责 LangGraph 编排、RAG、重排、引用、工具提案和评测。
+- `agent-runtime/` 是仓库内置的 Python（FastAPI + LangGraph）工作区，负责 Agent 编排、RAG、重排、引用、Sandbox Runner 与评测；权威契约 Schema 位于 `contracts/`。
 
 ## 快速开始
 

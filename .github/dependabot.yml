@@ -95,3 +95,48 @@ updates:
         patterns:
           - "*"
     target-branch: "main"
+
+  - package-ecosystem: "uv"
+    directory: "/agent-runtime"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 4
+    groups:
+      python-minor-and-patch:
+        update-types: ["minor", "patch"]
+      python-major:
+        update-types: ["major"]
+    target-branch: "main"
+
+  - package-ecosystem: "docker"
+    directory: "/agent-runtime/services/agent-runtime"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 2
+    groups:
+      base-images:
+        patterns:
+          - "*"
+    target-branch: "main"
+
+  - package-ecosystem: "docker"
+    directory: "/agent-runtime/services/rag-runtime"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 2
+    groups:
+      base-images:
+        patterns:
+          - "*"
+    target-branch: "main"
+
+  - package-ecosystem: "docker"
+    directory: "/agent-runtime/services/sandbox-runner"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 2
+    groups:
+      base-images:
+        patterns:
+          - "*"
+    target-branch: "main"

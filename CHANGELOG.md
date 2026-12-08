@@ -19,6 +19,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- Consolidated the standalone `allcallall-agent-runtime` Python workspace directly into `agent-runtime/` (`services/{agent-runtime,rag-runtime,sandbox-runner,reference-mcp}`, `packages/{shared,sdk}`, `uv.lock`), promoted authoritative JSON Schemas and golden fixtures into root `contracts/`, and integrated runtime documentation under `docs/agent-runtime/`.
 - Bidirectional OpenAPI parity test (`backend/internal/server/routes_openapi_test.go`) guaranteeing every registered REST route matches `docs/api/openapi.yaml` and generated `@allcallall/api-types`.
 - Shared URL deep-link parsers (`parseMeetingIdFromURL`, `parseConversationIdFromURL`, `parseInvitationCodeFromURL`) in `@allcallall/shared` with unit tests, wired into Mobile and aligned with Desktop.
 - ESLint configuration and CI gate for the Electron desktop shell (`desktop/eslint.config.mjs`).

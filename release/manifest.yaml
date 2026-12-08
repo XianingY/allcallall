@@ -3,10 +3,6 @@
 # Single source of truth for what a tagged release contains.
 #
 # Consumers of this file:
-#   - .github/workflows/platform-ci.yml  pins the runtime checkout to
-#     `repositories.allcallall-agent-runtime.sha` instead of `main`.
-#   - .github/workflows/nightly-main-sync.yml  warns when runtime main moves
-#     past the pinned SHA.
 #   - scripts/release-check.sh  verifies every version reference in the repo
 #     (Helm, compose, docs, clients, DB schema, contract hash) agrees with
 #     this file.
@@ -23,23 +19,16 @@ repositories:
     remote: https://github.com/XianingY/allcallall
     # Stamped by `make release-stamp` immediately before tagging; the tagged
     # commit's SHA is written here so the manifest is self-referential.
-    # Re-stamped after history cleanup (git filter-repo purged historical
-    # node_modules, compiled binaries, Android bugreport zip, ML models, and
-    # portfolio/interview artifacts), pointing at the rewritten v0.3.0 tag.
     sha: aa7f8af0e2e55ad5003d8e8cfe0625d4be65f8b2
-  allcallall-agent-runtime:
-    remote: https://github.com/XianingY/allcallall-agent-runtime
-    sha: 15b1b77e192927848e860c36e3c12c9d2118d116
-    tag: v0.3.0
 
 contracts:
-  # Authoritative schemas are generated and checked in the runtime repo via
-  # `make contracts-check`. The hash is path-independent: file contents are
-  # concatenated in sorted filename order (with a trailing newline each) and
-  # hashed, as produced by:
+  # Authoritative schemas live in contracts/schemas and are generated/checked
+  # via `make contracts` / `make contracts-check`. The hash is path-independent:
+  # file contents are concatenated in sorted filename order (with a trailing
+  # newline each) and hashed, as produced by:
   #   cd contracts/schemas && { for f in $(ls *.json | sort); do cat "$f";
   #   printf '\n'; done; } | sha256sum
-  source: allcallall-agent-runtime/contracts/schemas
+  source: contracts/schemas
   sha256: 4b82a7f3ac9386d5beab0fe66f36bd95aeeb23bce3d210d701e5bba33bd8eabd
 
 database:
@@ -54,20 +43,19 @@ clients:
   desktop: 0.1.0
 
 images:
-  # Every image is tagged with product.version by release.yml (main repo) and
-  # publish.yml (runtime repo). Digests are filled in after the first publish
-  # of the tag; see release/README.md for the procedure.
+  # Every image is tagged with product.version and published by release.yml.
+  # Digests are filled in after publishing the tag; see release/README.md.
   backend:
     repository: ghcr.io/xianingy/allcallall/backend
     digest: sha256:8cfeff60e44b6d724cd1286a64439d91b8f9912e3b6b8011ddf8579e37f0d4bb
   agent-runtime:
-    repository: ghcr.io/xianingy/allcallall-agent-runtime/agent-runtime
+    repository: ghcr.io/xianingy/allcallall/agent-runtime
     digest: sha256:c0f172a3de8760c8f359304df5295b94a155d89929196021daa74877f3ff8b44
   rag-runtime:
-    repository: ghcr.io/xianingy/allcallall-agent-runtime/rag-runtime
+    repository: ghcr.io/xianingy/allcallall/rag-runtime
     digest: sha256:8be3995ff845fe596955d8e0ef80f346149523e341937758b68ea9aa5aa0b084
   sandbox-runner:
-    repository: ghcr.io/xianingy/allcallall-agent-runtime/sandbox-runner
+    repository: ghcr.io/xianingy/allcallall/sandbox-runner
     digest: sha256:42117499418118675c2b2457c4beae9a8ea69db1402c86e587ca467f3da18069
   sandbox-control-plane:
     repository: ghcr.io/xianingy/allcallall/sandbox-control-plane

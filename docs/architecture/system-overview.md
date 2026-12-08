@@ -72,4 +72,4 @@ local topology; Kubernetes and Helm assets are available but require
 environment-specific validation.
 
 See [Workers and Processes](workers.md), the [deployment guide](../guides/deployment/deployment-guide.md),
-and the [Python runtime](https://github.com/XianingY/allcallall-agent-runtime).
+and the [Python runtime overview](../agent-runtime/architecture/overview.md).
