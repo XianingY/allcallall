@@ -1,14 +1,31 @@
-import { useRef, useEffect, useCallback, useState } from 'react';
+import { useRef, useEffect, useCallback, useState } from "react";
 import {
   RTCPeerConnection,
   MediaStream,
-} from 'react-native-webrtc';
+  type MediaStreamTrack,
+  type RTCIceCandidate,
+  type RTCSessionDescription,
+} from "react-native-webrtc";
+
+export interface WebRTCIceServerConfig {
+  urls: string | string[];
+  username?: string;
+  credential?: string;
+}
+
+export type SessionDescriptionLike =
+  | RTCSessionDescription
+  | { type: string; sdp?: string };
+
+export type IceCandidateLike =
+  | RTCIceCandidate
+  | { candidate: string; sdpMid?: string | null; sdpMLineIndex?: number | null };
 
 interface WebRTCConfig {
-  iceServers: any[];
-  onOfferCreated: (offer: any) => void;
-  onAnswerCreated: (answer: any) => void;
-  onIceCandidate: (candidate: any) => void;
+  iceServers: WebRTCIceServerConfig[];
+  onOfferCreated: (offer: SessionDescriptionLike) => void;
+  onAnswerCreated: (answer: SessionDescriptionLike) => void;
+  onIceCandidate: (candidate: IceCandidateLike) => void;
   onRemoteStream?: (stream: MediaStream) => void;
   onConnectionStateChange?: (state: string) => void;
 }
@@ -19,9 +36,9 @@ interface WebRTCHook {
   remoteStream: MediaStream | null;
   connectionState: string;
   createOffer: () => Promise<void>;
-  createAnswer: (offer: any) => Promise<void>;
-  setRemoteDescription: (desc: any) => Promise<void>;
-  addIceCandidate: (candidate: any) => Promise<void>;
+  createAnswer: (offer: SessionDescriptionLike) => Promise<void>;
+  setRemoteDescription: (desc: SessionDescriptionLike) => Promise<void>;
+  addIceCandidate: (candidate: IceCandidateLike) => Promise<void>;
   addLocalStream: (stream: MediaStream) => void;
   removeLocalStream: () => void;
   close: () => void;
@@ -39,31 +56,27 @@ export function useWebRTC(config: WebRTCConfig): WebRTCHook {
   const peerConnectionRef = useRef<RTCPeerConnection | null>(null);
   const [localStream, setLocalStream] = useState<MediaStream | null>(null);
   const [remoteStream, setRemoteStream] = useState<MediaStream | null>(null);
-  const [connectionState, setConnectionState] = useState<string>('new');
+  const [connectionState, setConnectionState] = useState<string>("new");
 
-  // Initialize peer connection
   useEffect(() => {
     const pc = new RTCPeerConnection({
       iceServers,
     });
 
-    // Handle ICE candidates
-    pc.addEventListener('icecandidate', (event) => {
+    pc.addEventListener("icecandidate", (event) => {
       if (event.candidate) {
         onIceCandidate(event.candidate);
       }
     });
 
-    // Handle remote stream
-    pc.addEventListener('track', (event) => {
+    pc.addEventListener("track", (event) => {
       if (event.streams && event.streams[0]) {
         setRemoteStream(event.streams[0]);
         onRemoteStream?.(event.streams[0]);
       }
     });
 
-    // Handle connection state changes
-    pc.addEventListener('connectionstatechange', () => {
+    pc.addEventListener("connectionstatechange", () => {
       setConnectionState(pc.connectionState);
       onConnectionStateChange?.(pc.connectionState);
     });
@@ -85,35 +98,41 @@ export function useWebRTC(config: WebRTCConfig): WebRTCHook {
     onOfferCreated(offer);
   }, [onOfferCreated]);
 
-  const createAnswer = useCallback(async (offer: any) => {
+  const createAnswer = useCallback(
+    async (offer: SessionDescriptionLike) => {
+      const pc = peerConnectionRef.current;
+      if (!pc) return;
+
+      await pc.setRemoteDescription(offer as RTCSessionDescription);
+      const answer = await pc.createAnswer();
+      await pc.setLocalDescription(answer);
+      onAnswerCreated(answer);
+    },
+    [onAnswerCreated],
+  );
+
+  const setRemoteDescription = useCallback(
+    async (desc: SessionDescriptionLike) => {
+      const pc = peerConnectionRef.current;
+      if (!pc) return;
+
+      await pc.setRemoteDescription(desc as RTCSessionDescription);
+    },
+    [],
+  );
+
+  const addIceCandidate = useCallback(async (candidate: IceCandidateLike) => {
     const pc = peerConnectionRef.current;
     if (!pc) return;
 
-    await pc.setRemoteDescription(offer);
-    const answer = await pc.createAnswer();
-    await pc.setLocalDescription(answer);
-    onAnswerCreated(answer);
-  }, [onAnswerCreated]);
-
-  const setRemoteDescription = useCallback(async (desc: any) => {
-    const pc = peerConnectionRef.current;
-    if (!pc) return;
-
-    await pc.setRemoteDescription(desc);
-  }, []);
-
-  const addIceCandidate = useCallback(async (candidate: any) => {
-    const pc = peerConnectionRef.current;
-    if (!pc) return;
-
-    await pc.addIceCandidate(candidate);
+    await pc.addIceCandidate(candidate as RTCIceCandidate);
   }, []);
 
   const addLocalStream = useCallback((stream: MediaStream) => {
     const pc = peerConnectionRef.current;
     if (!pc) return;
 
-    stream.getTracks().forEach((track: any) => {
+    stream.getTracks().forEach((track: MediaStreamTrack) => {
       pc.addTrack(track, stream);
     });
     setLocalStream(stream);
@@ -123,10 +142,10 @@ export function useWebRTC(config: WebRTCConfig): WebRTCHook {
     const pc = peerConnectionRef.current;
     if (!pc || !localStream) return;
 
-    localStream.getTracks().forEach((track: any) => {
+    localStream.getTracks().forEach((track: MediaStreamTrack) => {
       track.stop();
       const senders = pc.getSenders();
-      const sender = senders.find((s: any) => s.track === track);
+      const sender = senders.find((s) => s.track === track);
       if (sender) {
         pc.removeTrack(sender);
       }
@@ -142,7 +161,7 @@ export function useWebRTC(config: WebRTCConfig): WebRTCHook {
     }
     setLocalStream(null);
     setRemoteStream(null);
-    setConnectionState('closed');
+    setConnectionState("closed");
   }, []);
 
   return {

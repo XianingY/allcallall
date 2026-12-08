@@ -1,10 +1,10 @@
 import { RTCPeerConnection } from "../../platform/rtc";
 
 export interface PeerConnectionHandlers {
-  onIceCandidate: (candidate: any) => void;
+  onIceCandidate: (candidate: RTCIceCandidate | null) => void;
   onIceConnectionStateChange: () => void;
-  onTrack: (event: any) => void;
-  onDataChannel: (event: any) => void;
+  onTrack: (event: RTCTrackEvent) => void;
+  onDataChannel: (event: RTCDataChannelEvent) => void;
   onConnectionStateChange: () => void;
 }
 
@@ -16,13 +16,15 @@ export interface PeerConnectionHandlers {
  */
 export const createSignalingPeerConnection = (
   iceServers: RTCIceServer[],
-  handlers: PeerConnectionHandlers
+  handlers: PeerConnectionHandlers,
 ): RTCPeerConnection => {
   const pc = new RTCPeerConnection({ iceServers, bundlePolicy: "max-bundle" });
-  pc.onicecandidate = (event: any) => handlers.onIceCandidate(event.candidate);
+  pc.onicecandidate = (event: RTCPeerConnectionIceEvent) =>
+    handlers.onIceCandidate(event.candidate);
   pc.oniceconnectionstatechange = () => handlers.onIceConnectionStateChange();
-  pc.ontrack = (event: any) => handlers.onTrack(event);
-  pc.ondatachannel = (event: any) => handlers.onDataChannel(event);
+  pc.ontrack = (event: RTCTrackEvent) => handlers.onTrack(event);
+  pc.ondatachannel = (event: RTCDataChannelEvent) =>
+    handlers.onDataChannel(event);
   pc.onconnectionstatechange = () => handlers.onConnectionStateChange();
   return pc;
 };

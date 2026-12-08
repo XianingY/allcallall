@@ -28,6 +28,14 @@ import { type KeyExchangeRole } from "../../services/e2ee/E2EEKeyExchange";
 
 type MediaTrack = RemoteTrackLike;
 
+interface CandidatePairStat {
+  type?: string;
+  selected?: boolean;
+  nominated?: boolean;
+  availableOutgoingBitrate?: number;
+  currentRoundTripTime?: number;
+}
+
 export interface SignalingPeerConnectionResult {
   // State
   localStream: MediaStream | null;
@@ -44,14 +52,14 @@ export interface SignalingPeerConnectionResult {
   // Refs consumed by the provider
   peerRef: React.MutableRefObject<RTCPeerConnection | null>;
   iceEpochRef: React.MutableRefObject<number>;
-  subtitlesDataChannelRef: React.MutableRefObject<any | null>;
+  subtitlesDataChannelRef: React.MutableRefObject<RTCDataChannel | null>;
   // Handlers
   applyRemoteIceCandidate: (candidate: IceCandidatePayload) => Promise<void>;
   flushRemoteCandidatesForCurrentEpoch: () => Promise<void>;
   queueOrApplyRemoteIceCandidate: (candidate: IceCandidatePayload) => Promise<void>;
   resetPeerResources: () => void;
   upsertRemoteTrack: (track: MediaTrack) => void;
-  attachSubtitlesDataChannel: (dc: any) => void;
+  attachSubtitlesDataChannel: (dc: RTCDataChannel | null | undefined) => void;
   updateNetworkQualityFromReport: (pc: RTCPeerConnection) => Promise<number | null>;
   startIceRestartAsCaller: () => Promise<void>;
   requestIceRestart: (callId: string, peerEmail: string, reason: string) => void;
@@ -257,10 +265,10 @@ export const useSignalingPeerConnection = ({
     setIsRemoteAudioEnabled(true);
   }, [localStream, resetE2EEState, e2eeDataChannelRef, e2eeKeyExchangeRef]);
 
-  const attachSubtitlesDataChannel = useCallback((dc: any) => {
+  const attachSubtitlesDataChannel = useCallback((dc: RTCDataChannel | null | undefined) => {
     if (!dc) return;
     subtitlesDataChannelRef.current = dc;
-    dc.onmessage = (event: any) => {
+    dc.onmessage = (event: MessageEvent<unknown>) => {
       try {
         const parsed = JSON.parse(String(event?.data ?? ""));
         if (!parsed || parsed.t !== "subtitle") return;
@@ -297,7 +305,7 @@ export const useSignalingPeerConnection = ({
       const connectionState = pc.connectionState;
       const iceConnectionState = pc.iceConnectionState;
 
-      report.forEach((stat: any) => {
+      report.forEach((stat: CandidatePairStat) => {
         if (stat.type === "candidate-pair" && (stat.selected || stat.nominated)) {
           availableBps = stat.availableOutgoingBitrate ?? availableBps;
           currentRtt = stat.currentRoundTripTime ?? currentRtt;
@@ -318,7 +326,7 @@ export const useSignalingPeerConnection = ({
   const setVideoSenderMaxBitrate = useCallback(async (kbps: number) => {
     const pc = peerRef.current;
     if (!pc) return;
-    const sender = pc.getSenders().find((s: any) => s?.track?.kind === "video");
+    const sender = pc.getSenders().find((s) => s?.track?.kind === "video");
     if (!sender) return;
     try {
       const params = sender.getParameters();
