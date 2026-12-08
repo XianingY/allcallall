@@ -104,11 +104,15 @@ desktop/node_modules/
 desktop/dist/
 desktop/release/
 
-# Android signing keys (NEVER commit)
+# Signing keys, certificates, and Firebase configs (NEVER commit)
 **/*.keystore
 **/*.jks
 **/*.p12
 **/*.pfx
+**/*.pem
+**/*.key
+**/google-services.json
+**/GoogleService-Info.plist
 
 # ============================
 # Logs
@@ -125,11 +129,10 @@ lerna-debug.log*
 # Environment Variables
 # ============================
 .env
-.env.local
-.env.development.local
-.env.test.local
-.env.production.local
-.env.*.local
+.env.*
+!.env.example
+!.env.template
+!*.example.env
 
 # ============================
 # AI Models & Assets
@@ -147,15 +150,6 @@ models/**/*.h5
 !models/*/.gitkeep
 !models/**/.gitkeep
 
-# ============================
-# Whisper.cpp Build Artifacts (submodule in third_party/)
-# ============================
-third_party/whisper.cpp/build/
-third_party/whisper.cpp/*.o
-third_party/whisper.cpp/*.a
-third_party/whisper.cpp/*.so
-third_party/whisper.cpp/*.dylib
-third_party/whisper.cpp/libwhisper.so
 
 # ============================
 # Temporary Files
@@ -205,8 +199,10 @@ lcov.info
 .parcel-cache
 .cache
 .playwright-cli/
+playwright-report/
+test-results/
 output/playwright/
-.parcel-cache
+*.tsbuildinfo
 .next
 .nuxt
 .vuepress/dist
@@ -239,9 +235,6 @@ mobile/assets/
 # React settings plugin build artifacts
 mobile/android/react-settings-plugin/bin/
 
-
-# espeak-ng build artifacts
-third_party/espeak-ng/build/
 
 # Bundled models in Android assets (too large for git)
 mobile/android/app/src/main/assets/models/**/*.bin
