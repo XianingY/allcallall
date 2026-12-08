@@ -5,7 +5,7 @@ description = "Deterministic HTTPS MCP reference service for AllCallAll integrat
 requires-python = ">=3.11"
 dependencies = [
   "mcp>=2.3.0,<3",
-  "uvicorn[standard]>=0.54.0,<1",
+  "uvicorn[standard]>=0.55.0,<1",
 ]
 
 [project.optional-dependencies]

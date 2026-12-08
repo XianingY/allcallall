@@ -10,7 +10,7 @@ dependencies = [
   "httpx2>=2.13,<3",
   "mcp>=2.3.0,<3",
   "pydantic>=2.7,<3",
-  "uvicorn[standard]>=0.54.0,<1",
+  "uvicorn[standard]>=0.55.0,<1",
 ]
 
 [project.optional-dependencies]
